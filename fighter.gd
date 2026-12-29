@@ -89,11 +89,12 @@ const STATE := ["position", "velocity", "facing", "jumps_left", "coyote", "buffe
 		"egg_to_throw", "egg_offset", "auto_jump", "parried", "reflected", "attack_window", "fast_falling",
 		"charge", "hitstun", "invulnerable", "guard", "drop", "dodge", "dodge_velocity",
 		"dodge_buffer", "helpless", "land_lag", "sliding", "recent_y", "waveland_open",
-		"parry_flash", "dj", "squat", "crouch", "shield_health", "damage", "buttons", "last_buttons", "aim_at", "grounded", "stocks", "stride"]
+		"parry_flash", "dj", "squat", "crouch", "shield_health", "damage", "buttons", "last_buttons", "aim_at", "grounded", "stocks", "stride", "dazed"]
 
 var parry_done := false  # a parry just completed; the level scores it and clears this
 var upgrade_done := false  # the same, for jumping out after a reflect
 var reflected := false  # reflected during this shield
+var dazed := false  # the shield broke; dizzy until the stun ends
 var stride := 0.0  # where the feet are in their swing; 0 is at rest
 var grounded := false  # standing on something after the last move; ours, so it can be rewound
 var toss_at := Vector2.INF  # a spot clicked or tapped this frame, to toss an egg at
@@ -194,6 +195,7 @@ func respawn() -> void:
 	velocity = Vector2.ZERO
 	grounded = false
 	stride = 0.0
+	dazed = false
 	damage = 0.0
 	attack_time = -1.0
 	attack_window = 0
@@ -231,6 +233,7 @@ func _physics_process(delta: float) -> void:
 
 	if tapped("shield") and (squat > 0 or not grounded):
 		dodge_buffer = DODGE_BUFFER
+	dazed = dazed and hitstun > 0.0
 	if hitstun > 0.0:
 		dodge_buffer = 0.0
 		hitstun -= delta
@@ -318,6 +321,7 @@ func _shield(delta: float) -> bool:
 			guard = 0
 			shield_health = SHIELD_MAX / 2.0
 			hitstun = 3.0
+			dazed = true
 		elif guard > SHIELD_FULL_FRAME and not held("shield"):
 			guard = 0
 			drop = DROP_FRAMES
@@ -648,6 +652,7 @@ func _box_touches(box: Rect2, oval: Array) -> bool:
 
 # The more damage you have taken, the farther you fly.
 func take_hit(direction: int) -> String:
+	dazed = false
 	damage += 9.0
 	var force := 320.0 + damage * 9.0
 	var stun := 0.12 + damage * 0.002
@@ -720,7 +725,11 @@ static func tail_points(tip_oval: Vector2, base_oval: Vector2, grow: float) -> P
 
 
 func _draw() -> void:
-	var tint := Color.WHITE if hitstun > 0.0 else color
+	var tint := Color.WHITE if hitstun > 0.0 and not dazed else color
+	if dazed:  # sway slowly, 10 degrees each way, about the feet
+		var lean := deg_to_rad(10.0) * sin(TAU * (3.0 - hitstun) / 1.6)
+		var feet := Vector2(0, FEET)
+		draw_set_transform(feet - feet.rotated(lean), lean)
 	if invulnerable > 0.0 and int(invulnerable * 12.0) % 2 == 0:
 		tint.a = 0.35
 	if dodge >= DODGE_SAFE[0] and dodge <= DODGE_SAFE[1]:
@@ -747,7 +756,15 @@ func _draw() -> void:
 		var shade := tint.darkened(0.25) if i == 0 else tint  # back leg
 		draw_colored_polygon(shapes[i], shade)
 	var eye: Vector2 = ovals[FIRST_HEAD_OVAL][0] + Vector2(3, -4)
-	if straining:  # squeezed shut: > facing right, < facing left
+	if dazed:  # a turning swirl for an eye
+		var middle := Vector2(facing * eye.x, eye.y)
+		draw_circle(middle, 7.0, Color(1, 1, 1, tint.a))
+		var swirl := PackedVector2Array()
+		for step in 40:
+			var turn := step / 40.0
+			swirl.append(middle + Vector2.from_angle(facing * (turn * TAU * 2.5 - hitstun * 9.0)) * turn * 7.0)
+		draw_polyline(swirl, Color(0, 0, 0, tint.a), 1.6)
+	elif straining:  # squeezed shut: > facing right, < facing left
 		draw_polyline(PackedVector2Array([Vector2(facing * (eye.x - 4), eye.y - 5),
 				Vector2(facing * (eye.x + 3), eye.y), Vector2(facing * (eye.x - 4), eye.y + 5)]),
 				Color(0, 0, 0, tint.a), 2.5)

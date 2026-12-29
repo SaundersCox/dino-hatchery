@@ -66,9 +66,9 @@ func spot(pickup: Dictionary) -> Vector2:
 func present() -> void:
 	for i in 2:
 		var dino: Fighter = main.fighters[i]
-		main.hud[i].text = "P%d   %d%%   Lives: %d" % [i + 1, dino.damage, maxi(dino.stocks, 0)]
+		main.hud[i].text = "P%d  %d%%" % [i + 1, dino.damage]
+		main.heart_tallies[i].show_value(maxi(dino.stocks, 0))
 		main.egg_counters[i].show_value(ammo[i])
-		main.egg_counters[i].self_modulate = dino.color
 		main.hud[i].modulate = dino.color
 	if main.game_over:
 		var first: int = main.fighters[0].stocks

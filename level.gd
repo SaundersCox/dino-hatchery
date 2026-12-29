@@ -44,8 +44,8 @@ var go_shown := -1   # the area whose GO sign has been shown
 var popups: Array[Dictionary] = []  # points that ride above a dino, so a jump cannot cover them
 var lasers: Array[Dictionary] = []
 var camera: Camera2D
-var lives_label: Label
-var egg_counter: Counter
+var heart_tally: Tally
+var egg_counter: Tally
 var score_counter: Counter
 
 
@@ -64,9 +64,9 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	var y := 20 if main.touch else 650
-	lives_label = main._add_label(Vector2(40, y), 30)
-	egg_counter = main._add_counter(Vector2(200, y), 30, "Eggs", 3)  # swells three times
-	score_counter = main._add_counter(Vector2(360, y), 30, "Score", 1, true)
+	heart_tally = main._add_tally(Vector2(40, y), true)
+	egg_counter = main._add_tally(Vector2(270, y), false)
+	score_counter = main._add_counter(Vector2(430, y), 30, "Score", 1, true)
 	_update_hud()
 
 
@@ -298,7 +298,8 @@ func _move_enemies() -> void:
 
 # The GO sign fades in and out twice.
 func _flash_go() -> void:
-	main.banner.text = "+%d      +1 EGG\nGO  >>>" % CLEAR_POINTS
+	var extra := "      +1 LIFE" if is_boss_area(area) else ""
+	main.banner.text = "+%d      +1 EGG%s\nGO  >>>" % [CLEAR_POINTS, extra]
 	main.banner.modulate.a = 0.0
 	go_tween = create_tween().set_loops(2)
 	go_tween.tween_property(main.banner, "modulate:a", 1.0, 0.2)
@@ -357,6 +358,8 @@ func hurt(enemy: Dictionary, points: int, thrower: Fighter = null) -> void:
 		return
 	enemies.erase(enemy)
 	score += points
+	if enemy.boss:
+		lives += 1
 	if thrower:
 		_pop(points, thrower)
 
@@ -390,7 +393,7 @@ func _show_game_over() -> void:
 
 
 func _update_hud() -> void:
-	lives_label.text = "Lives: %d" % maxi(lives, 0)
+	heart_tally.show_value(maxi(lives, 0))
 	egg_counter.show_value(ammo)
 	score_counter.show_value(score)
 

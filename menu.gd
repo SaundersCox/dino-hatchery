@@ -214,13 +214,13 @@ func _build_modes() -> Control:
 	var points := [
 		["Reflect a laser", "100"], ["Jump out of a parry or reflect", "200"],
 		["Enemy beaten by a laser", "100"], ["Enemy beaten by an egg", "50"],
-		["Area cleared", "300, and 1 more egg"],
+		["Area cleared", "300, and 1 more egg"], ["Boss beaten", "1 more life"],
 	]
 	for i in points.size():
-		var y := 330.0 + i * 40.0
-		_cell(page, Vector2(250, y), Vector2(360, 40), points[i][0], name_fill)
-		_cell(page, Vector2(610, y), Vector2(240, 40), points[i][1], value_fill)
-	_line(page, 546, "Keys: 1 2 3 pick a mode, H opens help, Enter starts.", 18)
+		var y := 326.0 + i * 36.0
+		_cell(page, Vector2(250, y), Vector2(360, 36), points[i][0], name_fill)
+		_cell(page, Vector2(610, y), Vector2(240, 36), points[i][1], value_fill)
+	_line(page, 556, "Keys: 1 2 3 pick a mode, H opens help, Enter starts.", 18)
 	page.visible = false
 	return page
 

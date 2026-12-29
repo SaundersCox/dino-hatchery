@@ -33,7 +33,8 @@ var fighters: Array[Fighter] = []
 var platforms: Array[Rect2] = []
 var bodies: Array[AnimatableBody2D] = []  # same order as platforms
 var hud: Array[Label] = []
-var egg_counters: Array = []  # 1 v 1: one for each player
+var egg_counters: Array = []   # 1 v 1: one of each for each player
+var heart_tallies: Array = []
 var banner: Label
 var game_over := false
 var ui: CanvasLayer
@@ -115,7 +116,8 @@ func start_fight() -> void:
 	var y := 20 if touch else 640  # keep clear of the thumb buttons
 	var right := 660 if touch else 800
 	hud = [_add_label(Vector2(40, y), 30), _add_label(Vector2(right, y), 30)]
-	egg_counters = [_add_counter(Vector2(360, y), 30, "Eggs", 3), _add_counter(Vector2(right + 320, y), 30, "Eggs", 3)]
+	heart_tallies = [_add_tally(Vector2(170, y), true), _add_tally(Vector2(right + 130, y), true)]
+	egg_counters = [_add_tally(Vector2(295, y), false), _add_tally(Vector2(right + 255, y), false)]
 	var match_rules := Versus.new()
 	match_rules.main = self
 	rules = match_rules
@@ -241,6 +243,20 @@ func _add_counter(at: Vector2, font_size: int, caption: String, pulses := 1, rol
 	counter.add_theme_font_size_override("font_size", font_size)
 	ui.add_child(counter)
 	return counter
+
+
+func _add_tally(at: Vector2, heart: bool) -> Tally:
+	var tally := Tally.new()
+	tally.position = at
+	tally.heart = heart
+	tally.pulses = 3
+	if heart:
+		tally.slots = 3
+	else:
+		tally.limit = 3
+	tally.add_theme_font_size_override("font_size", 30)
+	ui.add_child(tally)
+	return tally
 
 
 func _add_label(at: Vector2, font_size: int) -> Label:
