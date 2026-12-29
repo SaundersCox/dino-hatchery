@@ -12,16 +12,18 @@ const JUMP_BUFFER := 0.10
 const ATTACK_STARTUP := 0.06
 const ATTACK_ACTIVE := 0.10
 const ATTACK_TOTAL := 0.34
-# Shield timing in frames (the game runs 60 per second), modeled on Melee Yoshi.
-const PARRY_FRAMES := 5      # a hit on frames 1-5 is parried
-const JUMP_OUT_FRAMES := 5   # you can jump out up to and including frame 5
-const SHIELD_FULL_FRAME := 8 # the egg closes; this is also the shortest shield
-const DROP_FRAMES := 16      # stuck while the egg opens
+# Melee Yoshi timing in frames (60 per second), from theyoshiguide.com.
+const GUARD_ON_FRAMES := 6     # curling up: invincible, and you can jump out
+const REFLECT_FRAMES := 2      # projectiles are sent back on frames 1-2
+const SHIELD_FULL_FRAME := 7   # first frame inside the egg
+const DROP_FRAMES := 16        # GuardOff: stuck while the egg opens
+const JUMP_SQUAT_FRAMES := 5
+const SQUAT_FRAMES := 7        # going down into a crouch
+const STAND_FRAMES := 8        # getting back up
+const SHORT_HOP := 0.72        # Melee's 1.8 short hop / 2.5 full hop speeds
 const SHIELD_MAX := 60.0
 const SHIELD_DRAIN := 0.28
 const SHIELD_REGEN := 0.07
-const JUMP_SQUAT_FRAMES := 5  # Melee Yoshi's jumpsquat
-const CROUCH_FRAMES := 4      # time to duck all the way down
 const BODY_SIZE := Vector2(34, 70)  # for standing on platforms, not for hits
 
 # The dino, facing right: [center, radii, rotation]. These ovals are both the
@@ -52,7 +54,7 @@ var invulnerable := 0.0
 var guard := 0   # frames since the shield started, 0 = not shielding
 var drop := 0    # frames left while the egg opens
 var squat := 0   # frames into the jumpsquat, 0 = not jumping
-var crouch := 0  # how far ducked, up to CROUCH_FRAMES
+var crouch := 0.0  # how far ducked, 0 to 1
 var shield_health := SHIELD_MAX
 
 
@@ -80,7 +82,7 @@ func respawn() -> void:
 	drop = 0
 	shield_health = SHIELD_MAX
 	squat = 0
-	crouch = 0
+	crouch = 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -107,7 +109,7 @@ func _shield(delta: float) -> bool:
 		drop -= 1
 	elif guard > 0:
 		guard += 1
-		if guard <= JUMP_OUT_FRAMES and Input.is_action_just_pressed(prefix + "_jump"):
+		if guard <= GUARD_ON_FRAMES and Input.is_action_just_pressed(prefix + "_jump"):
 			guard = 0
 			_start_jump()
 			return false
@@ -116,7 +118,7 @@ func _shield(delta: float) -> bool:
 			guard = 0
 			shield_health = SHIELD_MAX / 2.0
 			hitstun = 3.0
-		elif guard >= SHIELD_FULL_FRAME and not Input.is_action_pressed(prefix + "_shield"):
+		elif guard > SHIELD_FULL_FRAME and not Input.is_action_pressed(prefix + "_shield"):
 			guard = 0
 			drop = DROP_FRAMES
 	elif is_on_floor() and attack_time < 0.0 and squat == 0 and Input.is_action_just_pressed(prefix + "_shield"):
@@ -130,14 +132,16 @@ func _shield(delta: float) -> bool:
 
 
 # Something tries to hit this dino. Returns "parry", "block", "hit" or "miss".
-func receive_hit(direction: int, power := 1.0) -> String:
+func receive_hit(direction: int, projectile := false) -> String:
 	if invulnerable > 0.0:
 		return "miss"
-	if guard > 0 and guard <= PARRY_FRAMES:
+	# Invincible while curling up. Projectiles only bounce back on the first frames.
+	if guard > 0 and guard <= (REFLECT_FRAMES if projectile else GUARD_ON_FRAMES):
 		return "parry"
 	if guard > 0:
-		shield_health = maxf(shield_health - 9.0 * power, 0.01)
-		velocity.x = direction * 180.0
+		shield_health = maxf(shield_health - 9.0, 0.01)
+		velocity.x = direction * 25.0  # Yoshi's egg barely slides
+		guard = maxi(guard, SHIELD_FULL_FRAME)  # a blocked hit ends the jump-out window
 		return "block"
 	take_hit(direction)
 	return "hit"
@@ -145,12 +149,14 @@ func receive_hit(direction: int, power := 1.0) -> String:
 
 func _control(delta: float) -> void:
 	if _shield(delta):
-		crouch = 0  # the shield pops you up to full height
+		crouch = 0.0  # the shield pops you up to full height
 		return
 	if is_on_floor() and squat == 0 and attack_time < 0.0 and Input.is_action_pressed(prefix + "_crouch"):
-		crouch = mini(crouch + 1, CROUCH_FRAMES)
+		crouch = minf(crouch + 1.0 / SQUAT_FRAMES, 1.0)
+	elif attack_time >= 0.0 or not is_on_floor() or squat > 0:
+		crouch = 0.0
 	else:
-		crouch = 0
+		crouch = maxf(crouch - 1.0 / STAND_FRAMES, 0.0)
 	var direction := Input.get_axis(prefix + "_left", prefix + "_right")
 	if crouch > 0:
 		direction = 0.0
@@ -166,7 +172,7 @@ func _control(delta: float) -> void:
 		squat += 1
 		if squat > JUMP_SQUAT_FRAMES:
 			# Still holding jump: full hop. Already let go: short hop.
-			_jump(1.0 if Input.is_action_pressed(prefix + "_jump") else 0.6)
+			_jump(1.0 if Input.is_action_pressed(prefix + "_jump") else SHORT_HOP)
 	elif buffer > 0.0:
 		if is_on_floor():
 			_start_jump()
@@ -187,7 +193,7 @@ func _control(delta: float) -> void:
 
 func _start_jump() -> void:
 	squat = 1
-	crouch = 0
+	crouch = 0.0
 	buffer = 0.0
 
 
@@ -205,8 +211,8 @@ func attack_active() -> bool:
 # Crouching and jumpsquat squash the dino, hurtbox included.
 func _height() -> float:
 	if squat > 0:
-		return 0.85
-	return 1.0 - 0.45 * crouch / CROUCH_FRAMES
+		return 0.6  # jumpsquat ducks low too
+	return 1.0 - 0.45 * crouch
 
 
 # One oval as a polygon, mirrored to match the way the dino is facing.
@@ -247,7 +253,7 @@ func take_hit(direction: int) -> void:
 	guard = 0
 	drop = 0
 	squat = 0
-	crouch = 0
+	crouch = 0.0
 
 
 func _draw() -> void:

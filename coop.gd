@@ -116,7 +116,7 @@ func _move_seeds(delta: float, dinos: Array) -> void:
 			for i in 2:
 				if gone or not dinos[i].is_hit_by(box):
 					continue
-				var result := _hurt(i, seed_shot.dir)
+				var result := _hurt(i, seed_shot.dir, true)
 				if result == "parry":
 					seed_shot.dir *= -1
 					seed_shot.friendly = true
@@ -126,9 +126,9 @@ func _move_seeds(delta: float, dinos: Array) -> void:
 			seeds.erase(seed_shot)
 
 
-func _hurt(i: int, direction: int) -> String:
+func _hurt(i: int, direction: int, projectile := false) -> String:
 	var dino: Fighter = main.fighters[i]
-	var result := dino.receive_hit(direction)
+	var result := dino.receive_hit(direction, projectile)
 	if result == "hit":
 		hearts[i] -= 1
 		dino.damage = 0.0  # co-op uses hearts, so knockback stays small
