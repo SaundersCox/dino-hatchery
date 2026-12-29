@@ -37,6 +37,8 @@ jobs:
       - name: Export the game
         run: |
           mkdir -p build/web
+          # Import first, so the font is ready before the project loads it.
+          "$RUNNER_TEMP/Godot_v$GODOT_VERSION-stable_linux.x86_64" --headless --import
           "$RUNNER_TEMP/Godot_v$GODOT_VERSION-stable_linux.x86_64" --headless --export-release Web build/web/index.html
           test -f build/web/index.wasm
           cp fonts/Fredoka.ttf fonts/OFL.txt build/web/
