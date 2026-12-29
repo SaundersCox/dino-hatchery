@@ -8,7 +8,7 @@ Open Godot, import `project.godot` and press F5.
 
 ## Modes
 
-- **Solo:** side-scroll through the areas, reflecting lasers. A reflect scores 100, a parry you jump out of scores 200, and each enemy defeated scores 100.
+- **Solo:** side-scroll through the areas, reflecting lasers. A reflect scores 100, or 200 if you jump out of the shield; any other parry you jump out of scores 200; and each enemy defeated scores 100.
 - **Co-op:** the same level with a partner, sharing 3 lives. Press **START**, send the invite link, and the game begins when they open it. After a game over, either player can restart.
 - **1v1:** not built yet.
 

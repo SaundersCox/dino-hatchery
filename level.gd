@@ -115,6 +115,9 @@ func advance(delta: float) -> void:
 		if dino.parry_done:
 			dino.parry_done = false
 			_award(PARRY_POINTS, dino)
+		if dino.upgrade_done:
+			dino.upgrade_done = false
+			_upgrade(dino)
 	popups.assign(popups.filter(func(popup): return frame - popup.born < POPUP_FRAMES))
 	_move_enemies()
 	_move_lasers(delta)
@@ -302,7 +305,20 @@ func _move_lasers(delta: float) -> void:
 
 func _award(points: int, dino: Fighter) -> void:
 	score += points
-	popups.append({"pos": dino.position + Vector2(-28, -90), "points": points, "born": frame})
+	_pop(points, dino)
+
+
+# Jumping out turns a reflect's 100 into a parry's 200.
+func _upgrade(dino: Fighter) -> void:
+	score += PARRY_POINTS - REFLECT_POINTS
+	var who: int = main.fighters.find(dino)
+	popups.assign(popups.filter(func(popup): return popup.who != who or popup.points != REFLECT_POINTS))
+	_pop(PARRY_POINTS, dino)
+
+
+func _pop(points: int, dino: Fighter) -> void:
+	popups.append({"pos": dino.position + Vector2(-28, -90), "points": points, "born": frame,
+			"who": main.fighters.find(dino)})
 
 
 func _show_game_over() -> void:

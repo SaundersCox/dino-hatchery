@@ -83,12 +83,14 @@ const BUTTONS := {"left": 1, "right": 2, "jump": 4, "crouch": 8, "shield": 16, "
 const AGAIN_BIT := 128
 # Everything that changes as the game runs, for rewinding.
 const STATE := ["position", "velocity", "facing", "jumps_left", "coyote", "buffer", "attack_time",
-		"egg_to_throw", "egg_offset", "auto_jump", "parried", "attack_window", "fast_falling",
+		"egg_to_throw", "egg_offset", "auto_jump", "parried", "reflected", "attack_window", "fast_falling",
 		"charge", "hitstun", "invulnerable", "guard", "drop", "dodge", "dodge_velocity",
 		"dodge_buffer", "helpless", "land_lag", "sliding", "recent_y", "waveland_open",
 		"parry_flash", "dj", "squat", "crouch", "shield_health", "damage", "buttons", "last_buttons"]
 
 var parry_done := false  # a parry just completed; the level scores it and clears this
+var upgrade_done := false  # the same, for jumping out after a reflect
+var reflected := false  # reflected during this shield
 var online := false  # reads "buttons" instead of the keyboard
 var buttons := 0
 var last_buttons := 0
@@ -293,6 +295,10 @@ func _shield(delta: float) -> bool:
 				parry_done = true
 				if can_toss:
 					attack_window = PARRY_ATTACK_FRAMES
+			elif reflected:
+				parry_flash = 30
+				upgrade_done = true
+			reflected = false
 			_start_jump()
 			return false
 		shield_health -= SHIELD_DRAIN
@@ -307,6 +313,7 @@ func _shield(delta: float) -> bool:
 		auto_jump = tapped("parry")
 		guard = 1
 		parried = false
+		reflected = false
 		buffer = 0.0
 	else:
 		shield_health = minf(shield_health + SHIELD_REGEN, SHIELD_MAX)
@@ -325,6 +332,7 @@ func receive_hit(direction: int, box := Rect2(), projectile := false) -> String:
 		if projectile and guard <= REFLECT_FRAMES:
 			if can_toss:
 				attack_window = PARRY_ATTACK_FRAMES
+			reflected = true
 			return "reflect"
 		# Later the shield covers the body. Only a hit touching just the head can
 		# still be parried.
