@@ -53,6 +53,7 @@ const BODY_SIZE := Vector2(34, 70)  # for standing on platforms, not for hits
 
 # The dino, facing right: [center, radii, rotation]. These ovals are both the
 # drawing and the hurtbox.
+const FIRST_HEAD_OVAL := 5  # the head ovals come last
 const OVALS := [
 	[Vector2(-3, 23), Vector2(7, 15), -0.6],   # back leg
 	[Vector2(-34, 7), Vector2(11, 6), 0.45],   # tail tip
@@ -251,9 +252,9 @@ func receive_hit(direction: int, box := Rect2(), projectile := false) -> String:
 			if can_toss:
 				attack_window = PARRY_ATTACK_FRAMES
 			return "reflect"
-		# Later the shield covers the body. Only what misses it, landing on the
-		# invincible dino, can still be parried.
-		if guard <= REFLECT_FRAMES or not _hits_bubble(box):
+		# Later the shield covers the body. Only a hit touching just the head can
+		# still be parried.
+		if guard <= REFLECT_FRAMES or _hits_only_head(box):
 			parried = true
 			return "parry"
 	if guard > 0:
@@ -262,6 +263,18 @@ func receive_hit(direction: int, box := Rect2(), projectile := false) -> String:
 		guard = maxi(guard, SHIELD_FULL_FRAME)  # a blocked hit ends the jump-out window
 		return "block"
 	return take_hit(direction)
+
+
+func _hits_only_head(box: Rect2) -> bool:
+	if _hits_bubble(box):
+		return false
+	var head := false
+	for i in OVALS.size():
+		if _box_touches(box, OVALS[i]):
+			if i < FIRST_HEAD_OVAL:
+				return false
+			head = true
+	return head
 
 
 func _hits_bubble(box: Rect2) -> bool:
@@ -497,15 +510,19 @@ func _oval_points(oval: Array) -> PackedVector2Array:
 
 
 func is_hit_by(box: Rect2) -> bool:
+	for oval in OVALS:
+		if _box_touches(box, oval):
+			return true
+	return false
+
+
+func _box_touches(box: Rect2, oval: Array) -> bool:
 	var local := Rect2(box.position - position, box.size)
 	var corners := PackedVector2Array([
 		local.position, Vector2(local.end.x, local.position.y),
 		local.end, Vector2(local.position.x, local.end.y),
 	])
-	for oval in OVALS:
-		if not Geometry2D.intersect_polygons(corners, _oval_points(oval)).is_empty():
-			return true
-	return false
+	return not Geometry2D.intersect_polygons(corners, _oval_points(oval)).is_empty()
 
 
 # The more damage you have taken, the farther you fly.

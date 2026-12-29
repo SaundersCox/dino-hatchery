@@ -14,7 +14,7 @@ Open Godot, import `project.godot` and press F5.
 
 **Reflecting is your only weapon in solo.** The enemies fire lasers: a standing shot, or a double: one from a short hop, then a standing one 39 frames later. Shield so the laser arrives on frame 1 or 2 and it flies back and defeats whoever fired it.
 
-A **parry** is different: a shot lands on a part of you the shield doesn't cover yet, such as your head, while you're still curling up and invincible, and you jump out by frame 6. From frame 3 a shot that hits your body is only blocked, and you can't jump.
+A **parry** is different: a shot touches only your head, which the shield doesn't cover yet, while you're still curling up and invincible, and you jump out by frame 6. From frame 3 a shot that hits your body is only blocked, and you can't jump.
 
 ## Controls
 
@@ -38,7 +38,7 @@ Timing follows Yoshi in Melee, in frames at 60 per second.
 - **Crouch** takes 7 frames to go down and 8 to get up, and ducks under head-high shots.
 - **Shield** puts the dino at full height at once. Crouch first and your head rises into the shot: a crouch parry.
 - **Frames 1-2:** reflect projectiles. Attacks hit your invincible body: a parry.
-- **Frames 3-6:** the shield covers your body. Only hits that miss it can be parried.
+- **Frames 3-6:** the shield covers your body. Only hits touching just your head can be parried.
 - **Jump out on frames 2-6** to finish the parry. A blocked hit takes the jump away.
 - **After a parry:** you are invincible only until you jump. The attack you parried can't hit you again, but the next one can.
 - **Tip:** a parry is much easier if you crouch first, then shield, then jump quickly, because your head rises into higher shots.
