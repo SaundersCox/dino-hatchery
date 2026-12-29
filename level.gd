@@ -163,8 +163,8 @@ func _move_lasers(delta: float, dino: Fighter) -> void:
 					score += POINTS
 					gone = true
 		elif not gone and dino.is_hit_by(box):
-			var result := dino.receive_hit(laser.dir)
-			if result == "parry" and dino.guard <= Fighter.REFLECT_FRAMES:
+			var result := dino.receive_hit(laser.dir, box, true)
+			if result == "reflect":
 				laser.dir *= -1  # a power shield sends it back
 				laser.friendly = true
 			elif result != "miss":

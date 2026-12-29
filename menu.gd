@@ -71,10 +71,34 @@ func _round(button: Button) -> void:
 		button.add_theme_stylebox_override(state, box)
 
 
+func _row(y: float, title: String, parts: Array) -> void:
+	var name_label := Label.new()
+	name_label.text = title
+	name_label.position = Vector2(40, y + 10)
+	name_label.add_theme_font_size_override("font_size", 22)
+	help.add_child(name_label)
+	var x := 120.0
+	for part in parts:
+		var block := Label.new()
+		block.text = part[0]
+		block.position = Vector2(x, y)
+		block.size = Vector2(part[1] - 6, 54)
+		block.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		block.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		block.add_theme_font_size_override("font_size", 18)
+		block.add_theme_constant_override("line_spacing", -4)
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = part[2]
+		fill.set_corner_radius_all(14)
+		block.add_theme_stylebox_override("normal", fill)
+		help.add_child(block)
+		x += part[1]
+
+
 func _build_help() -> void:
 	help = Panel.new()
-	help.position = Vector2(90, 60)
-	help.size = Vector2(1100, 600)
+	help.position = Vector2(90, 25)
+	help.size = Vector2(1100, 670)
 	var back := StyleBoxFlat.new()
 	back.bg_color = Color(0.09, 0.08, 0.18, 0.98)
 	back.set_corner_radius_all(32)
@@ -83,11 +107,13 @@ func _build_help() -> void:
 		"Solo: clear each area to scroll on. 3 lives, 100 points per enemy.",
 		"Co-op (invite link) and 1v1: coming soon.",
 		"",
-		"Parrying is your only weapon. Press Shield just as a laser arrives:",
-		"a power shield reflects it and defeats whoever fired it.",
+		"Reflect a laser to defeat whoever fired it: Shield on frame 1 or 2.",
+		"Parry: get hit on your uncovered head while curling up, then jump out.",
 		"To reach an enemy on a platform, reflect from the same platform.",
 		"",
-		"THE WINDOW, from pressing Shield (60 frames = 1 second)",
+		"FRAMES AFTER PRESSING SHIELD (60 = 1 second)",
+		"",
+		"",
 		"",
 		"",
 		"",
@@ -105,33 +131,25 @@ func _build_help() -> void:
 			"Drop through a platform: shield first, then tap S.",
 			"R restart    Esc menu    1 2 mode    H help    Enter start",
 		])
-	# A timeline from Shield to Jump.
-	var parts := [["SHIELD", 110, Color("555a66")], ["1-2\nREFLECT", 150, Color("0097a7")],
-			["3-6\nPARRY", 280, Color("b58900")], ["JUMP OUT\nby frame 6", 190, Color("555a66")],
-			["7+\nstuck in egg", 270, Color("8a4444")]]
-	var x := 50.0
-	for part in parts:
-		var block := Label.new()
-		block.text = part[0]
-		block.position = Vector2(x, 320)
-		block.size = Vector2(part[1] - 6, 90)
-		block.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		block.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		block.add_theme_font_size_override("font_size", 22)
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = part[2]
-		fill.set_corner_radius_all(16)
-		block.add_theme_stylebox_override("normal", fill)
-		help.add_child(block)
-		x += part[1]
+	# What happens to a shot that arrives on each frame after pressing Shield.
+	var teal := Color("0097a7")
+	var gold := Color("b58900")
+	var red := Color("8a4444")
+	var grey := Color("555a66")
+	_row(286, "Body", [["1-2\nREFLECT", 250, teal], ["3-4\nblocked", 250, red],
+			["5-6\nblocked", 250, red], ["7+\nin the egg", 180, red]])
+	_row(346, "Head", [["1-2\nREFLECT", 250, teal], ["3-6\nPARRY if you jump out", 500, gold],
+			["7+\nin the egg", 180, red]])
+	_row(406, "Jump", [["1\nshield", 120, grey], ["2-6\njump out", 630, grey],
+			["7+\ntoo late", 180, red]])
 	var text := Label.new()
 	text.text = "\n".join(lines)
 	text.position = Vector2(40, 25)
-	text.add_theme_font_size_override("font_size", 25)
+	text.add_theme_font_size_override("font_size", 23)
 	help.add_child(text)
 	var close := Button.new()
 	close.text = "CLOSE"
-	close.position = Vector2(910, 510)
+	close.position = Vector2(910, 585)
 	close.size = Vector2(160, 70)
 	close.focus_mode = Control.FOCUS_NONE
 	close.pressed.connect(toggle_help)

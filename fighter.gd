@@ -46,6 +46,9 @@ const FEET := 37.0        # from the dino's center down
 const WAVELAND_WINDOW := 2  # frames after your feet rise past a platform
 const PARRY_ATTACK_FRAMES := 60  # how long after a parry you may attack
 const FAST_FALL := 1350.0
+# From frame 3 the shield covers the body but not the whole head.
+const BUBBLE_AT := Vector2(0, 8)
+const BUBBLE_RADIUS := 24.0
 const BODY_SIZE := Vector2(34, 70)  # for standing on platforms, not for hits
 
 # The dino, facing right: [center, radii, rotation]. These ovals are both the
@@ -73,6 +76,7 @@ var attack_time := -1.0  # below 0 means not attacking
 var egg_to_throw := Vector2.ZERO  # velocity of an egg leaving this frame
 var egg_offset := Vector2.ZERO
 var can_toss := true
+var parried := false  # hit while curling up; jumping out completes the parry
 var attack_window := 0             # frames left to attack after a parry
 var fast_falling := false
 var dropping_from: Array = []  # platforms being fallen through: [body, rect index]
@@ -206,6 +210,11 @@ func _shield(delta: float) -> bool:
 		guard += 1
 		if guard <= GUARD_ON_FRAMES and Input.is_action_just_pressed(prefix + "_jump"):
 			guard = 0
+			if parried:
+				parried = false
+				parry_flash = 30
+				if can_toss:
+					attack_window = PARRY_ATTACK_FRAMES
 			_start_jump()
 			return false
 		shield_health -= SHIELD_DRAIN
@@ -218,6 +227,7 @@ func _shield(delta: float) -> bool:
 			drop = DROP_FRAMES
 	elif is_on_floor() and attack_time < 0.0 and squat == 0 and Input.is_action_just_pressed(prefix + "_shield"):
 		guard = 1
+		parried = false
 		buffer = 0.0
 	else:
 		shield_health = minf(shield_health + SHIELD_REGEN, SHIELD_MAX)
@@ -226,22 +236,33 @@ func _shield(delta: float) -> bool:
 	return true
 
 
-# Something tries to hit this dino. Returns "parry", "block", "armor", "hit" or "miss".
-func receive_hit(direction: int, projectile := false) -> String:
+# Something tries to hit this dino where "box" is. Returns "reflect", "parry",
+# "block", "armor", "hit" or "miss".
+func receive_hit(direction: int, box := Rect2(), projectile := false) -> String:
 	if invulnerable > 0.0 or (dodge >= DODGE_SAFE[0] and dodge <= DODGE_SAFE[1]):
 		return "miss"
-	# Invincible while curling up. Projectiles only bounce back on the first frames.
-	if guard > 0 and guard <= (REFLECT_FRAMES if projectile else GUARD_ON_FRAMES):
-		parry_flash = 30
-		if can_toss:
-			attack_window = PARRY_ATTACK_FRAMES
-		return "parry"
+	if guard > 0 and guard <= GUARD_ON_FRAMES:
+		# Frames 1-2: the power shield sends projectiles back.
+		if projectile and guard <= REFLECT_FRAMES:
+			if can_toss:
+				attack_window = PARRY_ATTACK_FRAMES
+			return "reflect"
+		# Later the shield covers the body. Only what misses it, landing on the
+		# invincible dino, can still be parried.
+		if guard <= REFLECT_FRAMES or not _hits_bubble(box):
+			parried = true
+			return "parry"
 	if guard > 0:
-		shield_health = maxf(shield_health - 9.0, 0.01)
-		velocity.x = direction * 25.0  # Yoshi's egg barely slides
+		shield_health = maxf(shield_health - (0.0 if guard <= 4 else 9.0), 0.01)
+		velocity.x = direction * 25.0  # the egg barely slides
 		guard = maxi(guard, SHIELD_FULL_FRAME)  # a blocked hit ends the jump-out window
 		return "block"
 	return take_hit(direction)
+
+
+func _hits_bubble(box: Rect2) -> bool:
+	var center := position + BUBBLE_AT
+	return box.has_area() and center.distance_to(center.clamp(box.position, box.end)) < BUBBLE_RADIUS
 
 
 func _control(delta: float) -> void:

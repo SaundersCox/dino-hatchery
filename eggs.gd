@@ -67,13 +67,13 @@ func _hit_dinos(egg: Dictionary) -> void:
 		var direction := 1 if dino.position.x >= egg.pos.x else -1
 		if egg.burst == 0 and egg.vel.x != 0.0:
 			direction = 1 if egg.vel.x > 0.0 else -1
-		var result: String = dino.receive_hit(direction)
+		var result: String = dino.receive_hit(direction, _box(egg), egg.burst == 0)
 		if result == "miss":
 			continue
 		egg.done.append(dino)  # one egg only hits each dino once
 		if egg.burst > 0:
 			continue
-		if result == "parry" and dino.guard <= Fighter.REFLECT_FRAMES:
+		if result == "reflect":
 			# Earliest frames: the egg flies back at whoever threw it.
 			egg.vel = Vector2(-egg.vel.x, -absf(egg.vel.y))
 			egg.owner = dino

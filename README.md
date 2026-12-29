@@ -12,7 +12,9 @@ Open Godot, import `project.godot` and press F5.
 - **Co-op:** online play with an invite link, coming soon.
 - **1v1:** coming later.
 
-**Parrying is your only weapon in solo.** The enemies fire lasers: a standing shot, or a short hop with two shots. Shield on time and a power shield (frames 1-2) sends the laser back and defeats whoever fired it. A parry on frames 3-6 only protects you.
+**Reflecting is your only weapon in solo.** The enemies fire lasers: a standing shot, or a short hop with two shots. Shield so the laser arrives on frame 1 or 2 and it flies back and defeats whoever fired it.
+
+A **parry** is different: a shot lands on a part of you the shield doesn't cover yet, such as your head, while you're still curling up and invincible, and you jump out by frame 6. From frame 3 a shot that hits your body is only blocked, and you can't jump.
 
 ## Controls
 
@@ -30,24 +32,17 @@ A small arrow under the dino shows when you can fast fall. You can't during the 
 
 ## Crouch, shield and parry
 
-Timing follows Melee Yoshi as described by [The Yoshi Guide](https://www.theyoshiguide.com), in frames at 60 per second.
+Timing follows Yoshi in Melee, in frames at 60 per second.
 
-- **Crouch** takes 7 frames to go down and 8 to get up, and shrinks the hurtbox so spitter seeds pass overhead.
-- **Shield** puts the dino at full height at once, so you can duck and then pop up into a hit.
-- **Frames 1-6:** the dino is curling up and invincible. An attack is parried, and you can jump out.
-- **Projectiles** bounce back on frames 1-2 and are only blocked after that.
-- **Frame 7 on:** you are in the egg and cannot jump. Getting out takes 16 frames.
+- **Crouch** takes 7 frames to go down and 8 to get up, and ducks under head-high shots.
+- **Shield** puts the dino at full height at once. Crouch first and your head rises into the shot: a crouch parry.
+- **Frames 1-2:** reflect projectiles. Attacks hit your invincible body: a parry.
+- **Frames 3-6:** the shield covers your body. Only hits that miss it can be parried.
+- **Jump out on frames 2-6** to finish the parry. A blocked hit takes the jump away.
+- **After a parry:** you are invincible only until you jump. The attack you parried can't hit you again, but the next one can.
+- **Frame 7 on:** you're in the egg. Getting out takes 16 frames.
 
-This simplifies Melee, where Yoshi's powershield and shield bubbles can also be hit during frames 3-6 and stop the jump.
-
-### Indicators
-
-| What you see | Meaning |
-|---|---|
-| Cyan glow | Frames 1-2: parries attacks and reflects projectiles |
-| Gold glow | Frames 3-6: parries attacks |
-| "PARRY!" | The parry worked |
-| Green glow | The 2-frame 0 degree waveland window is open |
+The shield's size is this game's own estimate.
 
 ## Jumping
 
@@ -66,7 +61,7 @@ Landing from a dodge costs 10 frames, and then you can act while still sliding.
 
 The egg leaves your hand 18 frames into a 54-frame throw, flies in an arc and bursts on contact. Tap for a short, low throw, or hold Toss to throw farther and higher.
 
-To parry an egg, crouch, then press Shield as it arrives. A hit on frames 1-6 is parried and you can jump out; on frames 1-2 the egg is thrown back.
+Eggs follow the same rules as lasers: reflected on frames 1-2.
 
 ## Double jump
 
