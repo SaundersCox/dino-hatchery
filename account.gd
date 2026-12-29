@@ -10,6 +10,7 @@ static var instance: Account
 
 var token := ""
 var username := ""
+var run := ""  # the server's ticket for the game being played
 
 
 static func of(tree: SceneTree) -> Account:
@@ -55,10 +56,26 @@ func sign_out() -> void:
 	_forget()
 
 
+# Call as each game starts. A solo or co-op score is only taken with this
+# ticket, and only if there has been time to earn it.
+func start_run() -> void:
+	run = ""
+	if token.is_empty():
+		return
+	var reply := await call_server(HTTPClient.METHOD_POST, "/api/game/runs", {"game": "dino"})
+	if reply.code == 201:
+		run = str(reply.body.get("run", ""))
+
+
 # Sends a finished game. Does nothing when signed out.
 func report(result: Dictionary) -> void:
 	if token.is_empty() or result.is_empty():
 		return
+	if result.mode != "VERSUS":
+		if run.is_empty():
+			return
+		result.run = run
+		run = ""
 	var reply := await call_server(HTTPClient.METHOD_POST, "/api/game/scores", result)
 	if reply.code == 401:
 		_forget()

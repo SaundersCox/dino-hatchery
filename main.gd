@@ -34,6 +34,7 @@ var fighters: Array[Fighter] = []
 var platforms: Array[Rect2] = []
 var bodies: Array[AnimatableBody2D] = []  # same order as platforms
 var hud: Array[Label] = []
+var was_over := false
 var reported := false  # this game's result has gone to the leaderboards
 var egg_counters: Array = []   # 1 v 1: one of each for each player
 var heart_tallies: Array = []
@@ -91,6 +92,7 @@ func start_online() -> void:
 
 func start_fight() -> void:
 	fighting = true
+	Account.of(get_tree()).start_run()
 	if menu:
 		menu.queue_free()
 		menu = null
@@ -314,6 +316,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if session:
 		session.step()  # "restart" travels with the other inputs
+		if was_over and not game_over:
+			Account.of(get_tree()).start_run()  # a rematch
+		was_over = game_over
 		# Only once both sides' buttons have arrived is the ending certain.
 		if not game_over:
 			reported = false
