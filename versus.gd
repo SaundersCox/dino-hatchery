@@ -66,7 +66,8 @@ func spot(pickup: Dictionary) -> Vector2:
 func present() -> void:
 	for i in 2:
 		var dino: Fighter = main.fighters[i]
-		main.hud[i].text = "P%d  %d%%" % [i + 1, dino.damage]
+		var title: String = "CPU" if i == 1 and main.cpu else "P%d" % (i + 1)
+		main.hud[i].text = "%s  %d%%" % [title, dino.damage]
 		main.heart_tallies[i].show_value(maxi(dino.stocks, 0))
 		main.egg_counters[i].show_value(ammo[i])
 		main.hud[i].modulate = dino.color
@@ -78,6 +79,8 @@ func present() -> void:
 			text = "Player 1 wins!"
 		elif second > first:
 			text = "Player 2 wins!"
+		if main.cpu and first != second:
+			text = "You win!" if first > second else "The computer wins!"
 		main.banner.text = text + ("\nTap AGAIN or MENU" if main.touch else "\nR: rematch      Esc: menu")
 	elif main.banner.text.contains("wins") or main.banner.text.begins_with("Draw"):
 		main.banner.text = ""

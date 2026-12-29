@@ -10,7 +10,7 @@ Open Godot, import `project.godot` and press F5.
 
 - **Solo:** side-scroll through the areas, reflecting lasers. A reflect scores 100, or 200 if you jump out of the shield; any other parry you jump out of scores 200; and each enemy defeated scores 100. Clearing an area adds 300 and 1 egg.
 - **Co-op:** the same level with a partner, sharing 3 lives. Press **START**, send the invite link, and the game begins when they open it. After a game over, either player can restart.
-- **1 v 1:** online, by invite link like co-op. Knock the other dino off 3 times; the more damage they have, the farther they fly. You each start with 2 eggs, a new one appears on the stage every 6 seconds, and you can carry 3. One of three stages is picked at random, and its platforms hold still.
+- **1 v 1:** online by invite link like co-op, or **VS COMPUTER** (it walks, jumps, grabs eggs and throws them, but doesn't shield). Knock the other dino off 3 times; the more damage they have, the farther they fly. You each start with 2 eggs, a new one appears on the stage every 6 seconds, and you can carry 3. One of three stages is picked at random, and its platforms hold still.
 
 ### Eggs and bosses
 

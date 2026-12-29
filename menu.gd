@@ -9,6 +9,7 @@ var mode_buttons: Array[Button] = []
 var preview: DinoPreview
 var info: Label
 var start_button: Button
+var cpu_button: Button
 var help: Panel
 var help_pages: Array[Control] = []  # how to play, then game modes
 var page_button: Button
@@ -35,6 +36,8 @@ func _ready() -> void:
 	add_child(preview)
 	start_button = _button("START", Vector2(490, 520), Vector2(300, 100))
 	start_button.pressed.connect(start)
+	cpu_button = _button("VS COMPUTER", Vector2(660, 520), Vector2(300, 100))
+	cpu_button.pressed.connect(start_cpu)
 	var github := _button("GitHub", Vector2(1090, 640), Vector2(160, 56))
 	github.add_theme_font_size_override("font_size", 24)
 	github.pressed.connect(OS.shell_open.bind("https://github.com/SaundersCox/dino-hatchery"))
@@ -203,7 +206,7 @@ func _build_modes() -> Control:
 		["Mode", "Players", "How it works"],
 		["Solo", "1", "Clear each area to scroll on. 3 lives, a boss every 3rd area."],
 		["Co-op", "2 online", "The same level with shared lives and eggs. START gives an invite link."],
-		["1 v 1", "2 online", "Knock the other off 3 times. Eggs appear on the stage to pick up."],
+		["1 v 1", "1 or 2", "Knock the other off 3 times. Play online or vs the computer."],
 	]
 	for i in modes.size():
 		var y := 66.0 + i * 52.0
@@ -253,6 +256,16 @@ func start() -> void:
 		main.net.host(main.picks[0])
 	else:
 		main.start_fight.call_deferred()
+
+
+func start_cpu() -> void:
+	if help.visible or lobby.visible or main.mode != main.Mode.VERSUS:
+		return
+	main.cpu = true
+	main.stage = randi() % main.STAGES.size()
+	if main.picks[1] == main.picks[0]:
+		main.picks[1] = (main.picks[0] + 2) % main.COLORS.size()
+	main.start_fight.call_deferred()
 
 
 # Opened from an invite link.
@@ -331,9 +344,13 @@ func _refresh() -> void:
 	info.text = [
 		"Side-scroller: reflect the lasers to defeat the enemies.",
 		"Play the side-scroller together: START gives you an invite link.",
-		"Knock your friend off 3 times. Grab the eggs that appear, then click or tap to toss.",
+		"Knock the other dino off 3 times. Grab eggs, then click or tap to toss.",
 	][main.mode]
 	preview.color = main.COLORS[main.picks[0]]
+	var versus: bool = main.mode == main.Mode.VERSUS
+	cpu_button.visible = versus
+	start_button.position.x = 320.0 if versus else 490.0
+	start_button.text = "ONLINE" if versus else "START"
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

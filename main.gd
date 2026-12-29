@@ -24,6 +24,7 @@ static var mode := Mode.SOLO
 static var picks := [0, 2]
 static var stage := 0
 static var fighting := false
+static var cpu := false  # 1 v 1 against the computer
 
 var one_ways: Array[int] = []  # platforms you can jump up through
 var movers: Array = []  # [body, rect index, base y, direction]
@@ -72,6 +73,7 @@ func _ready() -> void:
 # Both players are connected: start the level and keep the two in step.
 func start_online() -> void:
 	mode = net.mode
+	cpu = false
 	stage = net.seed % STAGES.size()
 	start_fight()
 	rules.seed = net.seed
@@ -122,6 +124,12 @@ func start_fight() -> void:
 	match_rules.main = self
 	rules = match_rules
 	add_child(match_rules)
+	if cpu and not net:
+		match_rules.seed = randi()
+		fighters[1].online = true  # it takes its buttons from the bot
+		var bot := Bot.new()
+		bot.main = self
+		add_child(bot)
 	match_rules.present()
 	queue_redraw()
 
