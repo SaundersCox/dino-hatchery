@@ -27,6 +27,7 @@ var silence := 0
 var rewinds := 0
 var mismatches := 0
 var lost := false
+var sends := 0
 # An input is the buttons in the low byte, then perhaps an aimed egg.
 const AIMED := 1 << 8
 const AIM_Y_OFFSET := 4096
@@ -154,6 +155,10 @@ func _receive() -> int:
 
 
 func _send() -> void:
+	# Through the server, send every other step: each message covers both frames.
+	sends += 1
+	if net.relayed and sends % 2 == 1:
+		return
 	var newest := frame + DELAY - 1
 	var first := maxi(newest - RESEND + 1, 0)
 	var inputs := PackedInt64Array()

@@ -21,7 +21,7 @@ Open Godot, import `project.godot` and press F5.
 
 ### How online play works
 
-The two browsers connect directly to each other (WebRTC). A small server (the Planatee backend, `/api/game/rooms`) passes the connection details between them under a room code. If they can't connect directly within a few seconds, that server relays the game instead (`/api/game/relay`), which adds some delay. Each side runs the whole game, guesses the partner's buttons and rewinds when a guess was wrong (rollback, `rollback.gd`). Your own presses take effect one frame later. The swinging platforms hold still in co-op.
+The two browsers connect directly to each other (WebRTC). A small server (the Planatee backend, `/api/game/rooms`) passes the connection details between them under a room code. If they can't connect directly within a few seconds, that server relays the game instead (`/api/game/relay`), which adds some delay. Button presses are packed to a few dozen bytes, and relayed games send them 30 times a second instead of 60. Each side runs the whole game, guesses the partner's buttons and rewinds when a guess was wrong (rollback, `rollback.gd`). Your own presses take effect one frame later. The swinging platforms hold still in co-op.
 
 ## Controls
 

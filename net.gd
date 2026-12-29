@@ -12,6 +12,10 @@ const STUN := {"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]}
 const GATHER_SECONDS := 4.0
 const DIRECT_SECONDS := 6.0   # how long to try directly before relaying
 const GIVE_UP_SECONDS := 25.0
+# First byte of a tightly packed input message. A packed Dictionary, used for
+# everything else, never starts with this.
+const INPUTS := 1
+const HEADER := 12  # marker, frame, first frame, count, which inputs are aimed
 
 static var used_invite := false  # join from the link only once
 
@@ -92,10 +96,11 @@ func is_open() -> bool:
 func send(packet: Dictionary) -> void:
 	if not is_open():
 		return
+	var bytes := pack(packet)
 	if relayed:
-		relay.send(var_to_bytes(packet))
+		relay.send(bytes)
 	else:
-		channel.put_packet(var_to_bytes(packet))
+		channel.put_packet(bytes)
 
 
 func receive() -> Array:
@@ -123,10 +128,60 @@ func _read_relay() -> Array:
 	return packets
 
 
-# bytes_to_var never creates objects, so a packet can only carry plain data.
+# Button presses go out many times a second, so they are packed by hand: one
+# byte per frame, plus eight for the rare frame that aims an egg.
+static func pack(packet: Dictionary) -> PackedByteArray:
+	if not packet.has("inputs"):
+		return var_to_bytes(packet)
+	var inputs: PackedInt64Array = packet.inputs
+	var bytes := PackedByteArray()
+	bytes.resize(HEADER + inputs.size())
+	bytes.encode_u8(0, INPUTS)
+	bytes.encode_u32(1, packet.frame)
+	bytes.encode_u32(5, packet.first)
+	bytes.encode_u8(9, inputs.size())
+	var aimed := 0
+	for i in inputs.size():
+		bytes.encode_u8(HEADER + i, inputs[i] & 0xFF)
+		if inputs[i] > 0xFF:
+			aimed |= 1 << i
+			bytes.resize(bytes.size() + 8)
+			bytes.encode_s64(bytes.size() - 8, inputs[i])
+	bytes.encode_u16(10, aimed)
+	return bytes
+
+
+# Returns {} for anything malformed. bytes_to_var never creates objects, so a
+# packet can only carry plain data.
+static func unpack(bytes: PackedByteArray) -> Dictionary:
+	if bytes.is_empty():
+		return {}
+	if bytes[0] != INPUTS:
+		var packet = bytes_to_var(bytes)
+		return packet if packet is Dictionary else {}
+	if bytes.size() < HEADER:
+		return {}
+	var count := bytes.decode_u8(9)
+	var aimed := bytes.decode_u16(10)
+	var extra := 0
+	for i in 16:
+		extra += 8 * ((aimed >> i) & 1)
+	if count > 16 or bytes.size() != HEADER + count + extra:
+		return {}
+	var inputs := PackedInt64Array()
+	var at := HEADER + count
+	for i in count:
+		if aimed & (1 << i):
+			inputs.append(bytes.decode_s64(at))
+			at += 8
+		else:
+			inputs.append(bytes.decode_u8(HEADER + i))
+	return {"frame": bytes.decode_u32(1), "first": bytes.decode_u32(5), "inputs": inputs}
+
+
 func _unpack(bytes: PackedByteArray, into: Array) -> void:
-	var packet = bytes_to_var(bytes)
-	if packet is Dictionary:
+	var packet := unpack(bytes)
+	if not packet.is_empty():
 		into.append(packet)
 
 
