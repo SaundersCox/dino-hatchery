@@ -12,6 +12,16 @@ const JUMP_BUFFER := 0.10
 const ATTACK_STARTUP := 0.06
 const ATTACK_ACTIVE := 0.10
 const ATTACK_TOTAL := 0.34
+# Shield timing in frames (the game runs 60 per second), modeled on Melee Yoshi.
+const PARRY_FRAMES := 5      # a hit on frames 1-5 is parried
+const JUMP_OUT_FRAMES := 5   # you can jump out up to and including frame 5
+const SHIELD_FULL_FRAME := 8 # the egg closes; this is also the shortest shield
+const DROP_FRAMES := 16      # stuck while the egg opens
+const SHIELD_MAX := 60.0
+const SHIELD_DRAIN := 0.28
+const SHIELD_REGEN := 0.07
+const JUMP_SQUAT_FRAMES := 5  # Melee Yoshi's jumpsquat
+const CROUCH_FRAMES := 4      # time to duck all the way down
 const BODY_SIZE := Vector2(34, 70)  # for standing on platforms, not for hits
 
 # The dino, facing right: [center, radii, rotation]. These ovals are both the
@@ -39,6 +49,11 @@ var attack_time := -1.0  # below 0 means not attacking
 var has_hit := false
 var hitstun := 0.0
 var invulnerable := 0.0
+var guard := 0   # frames since the shield started, 0 = not shielding
+var drop := 0    # frames left while the egg opens
+var squat := 0   # frames into the jumpsquat, 0 = not jumping
+var crouch := 0  # how far ducked, up to CROUCH_FRAMES
+var shield_health := SHIELD_MAX
 
 
 func _ready() -> void:
@@ -61,6 +76,11 @@ func respawn() -> void:
 	buffer = 0.0
 	jumps_left = 1
 	invulnerable = 1.5
+	guard = 0
+	drop = 0
+	shield_health = SHIELD_MAX
+	squat = 0
+	crouch = 0
 
 
 func _physics_process(delta: float) -> void:
@@ -81,8 +101,59 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
+# Returns true while the shield has control of the dino.
+func _shield(delta: float) -> bool:
+	if drop > 0:
+		drop -= 1
+	elif guard > 0:
+		guard += 1
+		if guard <= JUMP_OUT_FRAMES and Input.is_action_just_pressed(prefix + "_jump"):
+			guard = 0
+			_start_jump()
+			return false
+		shield_health -= SHIELD_DRAIN
+		if shield_health <= 0.0:  # shield break: a long stun
+			guard = 0
+			shield_health = SHIELD_MAX / 2.0
+			hitstun = 3.0
+		elif guard >= SHIELD_FULL_FRAME and not Input.is_action_pressed(prefix + "_shield"):
+			guard = 0
+			drop = DROP_FRAMES
+	elif is_on_floor() and attack_time < 0.0 and squat == 0 and Input.is_action_just_pressed(prefix + "_shield"):
+		guard = 1
+		buffer = 0.0
+	else:
+		shield_health = minf(shield_health + SHIELD_REGEN, SHIELD_MAX)
+		return false
+	velocity.x = move_toward(velocity.x, 0.0, ACCEL * delta)
+	return true
+
+
+# Something tries to hit this dino. Returns "parry", "block", "hit" or "miss".
+func receive_hit(direction: int, power := 1.0) -> String:
+	if invulnerable > 0.0:
+		return "miss"
+	if guard > 0 and guard <= PARRY_FRAMES:
+		return "parry"
+	if guard > 0:
+		shield_health = maxf(shield_health - 9.0 * power, 0.01)
+		velocity.x = direction * 180.0
+		return "block"
+	take_hit(direction)
+	return "hit"
+
+
 func _control(delta: float) -> void:
+	if _shield(delta):
+		crouch = 0  # the shield pops you up to full height
+		return
+	if is_on_floor() and squat == 0 and attack_time < 0.0 and Input.is_action_pressed(prefix + "_crouch"):
+		crouch = mini(crouch + 1, CROUCH_FRAMES)
+	else:
+		crouch = 0
 	var direction := Input.get_axis(prefix + "_left", prefix + "_right")
+	if crouch > 0:
+		direction = 0.0
 	var accel := ACCEL if is_on_floor() else AIR_ACCEL
 	velocity.x = move_toward(velocity.x, direction * SPEED, accel * delta)
 	if direction != 0.0 and attack_time < 0.0:
@@ -90,15 +161,20 @@ func _control(delta: float) -> void:
 
 	if Input.is_action_just_pressed(prefix + "_jump"):
 		buffer = JUMP_BUFFER
-	if buffer > 0.0:
-		if coyote > 0.0:
+	if squat > 0:
+		buffer = 0.0
+		squat += 1
+		if squat > JUMP_SQUAT_FRAMES:
+			# Still holding jump: full hop. Already let go: short hop.
+			_jump(1.0 if Input.is_action_pressed(prefix + "_jump") else 0.6)
+	elif buffer > 0.0:
+		if is_on_floor():
+			_start_jump()
+		elif coyote > 0.0:
 			_jump()
 		elif jumps_left > 0:
 			jumps_left -= 1
 			_jump()
-	# Letting go early gives a short hop.
-	if Input.is_action_just_released(prefix + "_jump") and velocity.y < 0.0:
-		velocity.y *= 0.5
 
 	if attack_time >= 0.0:
 		attack_time += delta
@@ -109,8 +185,15 @@ func _control(delta: float) -> void:
 		has_hit = false
 
 
-func _jump() -> void:
-	velocity.y = -JUMP_SPEED
+func _start_jump() -> void:
+	squat = 1
+	crouch = 0
+	buffer = 0.0
+
+
+func _jump(strength := 1.0) -> void:
+	squat = 0
+	velocity.y = -JUMP_SPEED * strength
 	buffer = 0.0
 	coyote = 0.0
 
@@ -119,12 +202,20 @@ func attack_active() -> bool:
 	return attack_time >= ATTACK_STARTUP and attack_time < ATTACK_STARTUP + ATTACK_ACTIVE
 
 
+# Crouching and jumpsquat squash the dino, hurtbox included.
+func _height() -> float:
+	if squat > 0:
+		return 0.85
+	return 1.0 - 0.45 * crouch / CROUCH_FRAMES
+
+
 # One oval as a polygon, mirrored to match the way the dino is facing.
 func _oval_points(oval: Array) -> PackedVector2Array:
 	var points := PackedVector2Array()
 	for i in 24:
 		var angle := TAU * i / 24.0
 		var point: Vector2 = oval[0] + (Vector2(cos(angle), sin(angle)) * oval[1]).rotated(oval[2])
+		point.y = 36.0 + (point.y - 36.0) * _height()
 		point.x *= facing
 		points.append(point)
 	return points
@@ -153,6 +244,10 @@ func take_hit(direction: int) -> void:
 	velocity = Vector2(direction * 0.85, -0.55) * force
 	hitstun = 0.12 + damage * 0.002
 	attack_time = -1.0
+	guard = 0
+	drop = 0
+	squat = 0
+	crouch = 0
 
 
 func _draw() -> void:
@@ -162,8 +257,24 @@ func _draw() -> void:
 	for i in OVALS.size():
 		var shade := tint.darkened(0.25) if i == 0 else tint  # back leg
 		draw_colored_polygon(_oval_points(OVALS[i]), shade)
-	draw_circle(Vector2(facing * 15.0, -32.0), 3.5, Color(0, 0, 0, tint.a))
+	draw_circle(Vector2(facing * 15.0, 36.0 - 68.0 * _height()), 3.5, Color(0, 0, 0, tint.a))
+	if guard > 0 or drop > 0:
+		_draw_egg()
 	if attack_active():
 		var box := hitbox()
 		box.position -= position
 		draw_rect(box, Color(color, 0.5))
+
+
+func _draw_egg() -> void:
+	var closed := minf(guard / float(SHIELD_FULL_FRAME), 1.0) if guard > 0 else drop / float(DROP_FRAMES)
+	var size := closed * (0.6 + 0.4 * shield_health / SHIELD_MAX)  # shrinks as it wears
+	var egg := PackedVector2Array()
+	for i in 32:
+		var angle := TAU * i / 32.0
+		egg.append(Vector2(cos(angle) * 40.0, sin(angle) * 46.0) * size + Vector2(0, -2))
+	if size < 0.05:
+		return
+	draw_colored_polygon(egg, Color(1.0, 0.98, 0.9, 1.0 if closed >= 1.0 else 0.6))
+	for spot in [Vector2(-14, -14), Vector2(15, 2), Vector2(-6, 20)]:
+		draw_circle(spot * size + Vector2(0, -2), 8.0 * size, color)

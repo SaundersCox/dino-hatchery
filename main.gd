@@ -12,6 +12,7 @@ const STAGES := [
 	{"name": "Low Nest", "side": 100.0, "middle": 200.0, "swing": 0.0},
 	{"name": "High Nest", "side": 200.0, "middle": 310.0, "swing": 0.0},
 	{"name": "Seesaw", "side": 150.0, "middle": 255.0, "swing": 60.0},
+	{"name": "Co-op: Egg Trail"},
 ]
 const SWING_SECONDS := 5.0
 
@@ -28,11 +29,15 @@ var platforms: Array[Rect2] = []
 var hud: Array[Label] = []
 var banner: Label
 var game_over := false
+var ui: CanvasLayer
+var coop: Coop
 
 
 func _ready() -> void:
 	process_physics_priority = 10  # resolve hits after both fighters move
 	_setup_input()
+	ui = CanvasLayer.new()  # text stays put when the co-op camera scrolls
+	add_child(ui)
 	banner = _add_label(Vector2(0, 40), 36)
 	banner.size = Vector2(1280, 600)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -45,6 +50,11 @@ func _ready() -> void:
 func start_fight() -> void:
 	fighting = true
 	banner.text = ""
+	if STAGES[stage].name.begins_with("Co-op"):
+		coop = Coop.new()
+		coop.main = self
+		add_child(coop)
+		return
 	var layout: Dictionary = STAGES[stage]
 	_add_platform(Rect2(190, FLOOR_Y, 900, 40), false)
 	_add_platform(Rect2(300, FLOOR_Y - layout.side, 200, 16), true, layout.swing, 1.0)
@@ -63,8 +73,8 @@ func _update_menu() -> void:
 		var state := "READY" if ready_players[i] else "choosing"
 		lines.append("Player %d:  < %s >   %s" % [i + 1, COLOR_NAMES[picks[i]], state])
 	lines.append_array(["", "Stage:  " + STAGES[stage].name, "",
-		"Left / Right: color      Jump: stage      Attack: ready",
-		"P1: A D W F      P2: arrows and L"])
+		"Left / Right: color      Jump: mode / stage      Attack: ready",
+		"P1: A D W S, F attack, G shield      P2: arrows, L attack, K shield"])
 	banner.text = "\n".join(lines)
 	queue_redraw()
 
@@ -99,11 +109,15 @@ func _setup_input() -> void:
 	_bind("p2_right", [KEY_RIGHT], 1, JOY_BUTTON_DPAD_RIGHT, 1.0)
 	_bind("p2_jump", [KEY_UP], 1, JOY_BUTTON_A)
 	_bind("p2_attack", [KEY_L], 1, JOY_BUTTON_X)
+	_bind("p1_shield", [KEY_G], 0, JOY_BUTTON_RIGHT_SHOULDER)
+	_bind("p1_crouch", [KEY_S], 0, JOY_BUTTON_DPAD_DOWN, 1.0, JOY_AXIS_LEFT_Y)
+	_bind("p2_shield", [KEY_K], 1, JOY_BUTTON_RIGHT_SHOULDER)
+	_bind("p2_crouch", [KEY_DOWN], 1, JOY_BUTTON_DPAD_DOWN, 1.0, JOY_AXIS_LEFT_Y)
 	_bind("restart", [KEY_R], -1, JOY_BUTTON_START)
 	_bind("menu", [KEY_ESCAPE], -1, JOY_BUTTON_BACK)
 
 
-func _bind(action: String, keys: Array, device: int, button: JoyButton, stick := 0.0) -> void:
+func _bind(action: String, keys: Array, device: int, button: JoyButton, stick := 0.0, axis := JOY_AXIS_LEFT_X) -> void:
 	if InputMap.has_action(action):
 		return  # already set up before a rematch
 	InputMap.add_action(action, 0.3)
@@ -118,7 +132,7 @@ func _bind(action: String, keys: Array, device: int, button: JoyButton, stick :=
 	if stick != 0.0:
 		var motion := InputEventJoypadMotion.new()
 		motion.device = device
-		motion.axis = JOY_AXIS_LEFT_X
+		motion.axis = axis
 		motion.axis_value = stick
 		InputMap.action_add_event(action, motion)
 
@@ -164,7 +178,7 @@ func _add_label(at: Vector2, font_size: int) -> Label:
 	var label := Label.new()
 	label.position = at
 	label.add_theme_font_size_override("font_size", font_size)
-	add_child(label)
+	ui.add_child(label)
 	return label
 
 
@@ -175,6 +189,12 @@ func _physics_process(delta: float) -> void:
 		return
 	if not fighting:
 		_menu_input()
+		return
+	if coop:
+		if Input.is_action_just_pressed("restart"):
+			get_tree().reload_current_scene()
+		elif not game_over:
+			coop.step(delta)
 		return
 	_move_platforms(delta)
 	if Input.is_action_just_pressed("restart"):
@@ -193,7 +213,10 @@ func _physics_process(delta: float) -> void:
 			hits.append([attacker, target, attacker.facing])
 	for hit in hits:
 		hit[0].has_hit = true
-		hit[1].take_hit(hit[2])
+		if hit[1].receive_hit(hit[2]) == "parry":
+			hit[0].hitstun = 0.4  # the attacker is left open
+			hit[0].attack_time = -1.0
+			hit[0].velocity = Vector2(-hit[2] * 150.0, 0)
 
 	var lost: Array[Fighter] = []
 	for fighter in fighters:
