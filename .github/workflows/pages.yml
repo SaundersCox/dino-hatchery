@@ -1,0 +1,46 @@
+name: Publish browser version
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      GODOT_VERSION: 4.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Godot and its web template
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT_VERSION-stable
+          curl -sSfLO $base/Godot_v$GODOT_VERSION-stable_linux.x86_64.zip
+          curl -sSfL -o templates.tpz $base/Godot_v$GODOT_VERSION-stable_export_templates.tpz
+          unzip -q Godot_v$GODOT_VERSION-stable_linux.x86_64.zip -d "$RUNNER_TEMP"
+          dir=$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable
+          mkdir -p "$dir"
+          unzip -qj templates.tpz templates/web_nothreads_release.zip templates/version.txt -d "$dir"
+          rm templates.tpz Godot_v*.zip
+      - name: Export the game
+        run: |
+          mkdir -p build/web
+          "$RUNNER_TEMP/Godot_v$GODOT_VERSION-stable_linux.x86_64" --headless --export-release Web build/web/index.html
+          test -f build/web/index.wasm
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -73,6 +73,10 @@ Knock your opponent off the stage. The higher their damage %, the farther they f
 
 On a touchscreen, buttons for player 1 appear on screen. Player 2 has no controls there until online play is added.
 
+## Play in a browser
+
+Once GitHub Pages is on (Settings, Pages, Source: GitHub Actions), every push to `main` publishes the game to <https://saunderscox.github.io/dino-hatchery/>. On a phone, turn it sideways.
+
 ## Credits
 
 Movement and shield timing is based on how Yoshi plays in Super Smash Bros. Melee, using [The Yoshi Guide](https://www.theyoshiguide.com/home) as a reference. Some values are tuned or simplified for this game.
