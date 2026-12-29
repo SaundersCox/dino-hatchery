@@ -12,7 +12,7 @@ const JUMP_BUFFER := 0.10
 const ATTACK_STARTUP := 0.06
 const ATTACK_ACTIVE := 0.10
 const ATTACK_TOTAL := 0.34
-# Shield timing in frames (60 per second), inspired by Melee.
+# Melee Yoshi timing in frames (60 per second), from theyoshiguide.com.
 const GUARD_ON_FRAMES := 6     # curling up: invincible, and you can jump out
 const REFLECT_FRAMES := 2      # projectiles are sent back on frames 1-2
 const SHIELD_FULL_FRAME := 7   # first frame inside the egg
@@ -21,7 +21,7 @@ const JUMP_SQUAT_FRAMES := 5
 const SQUAT_FRAMES := 7        # going down into a crouch
 const STAND_FRAMES := 8        # getting back up
 const SHORT_HOP := 0.72        # Melee's 1.8 short hop / 2.5 full hop speeds
-# The double jump is a set 70-frame path with knockback armor.
+# Yoshi's double jump is a set 70-frame path with knockback armor.
 const DJ_FRAMES := 70
 const DJ_RISE_FRAME := 9   # holds, then dips slightly, before this
 const DJ_PEAK_FRAME := 54
@@ -201,7 +201,7 @@ func receive_hit(direction: int, projectile := false) -> String:
 		return "parry"
 	if guard > 0:
 		shield_health = maxf(shield_health - 9.0, 0.01)
-		velocity.x = direction * 25.0  # the egg barely slides
+		velocity.x = direction * 25.0  # Yoshi's egg barely slides
 		guard = maxi(guard, SHIELD_FULL_FRAME)  # a blocked hit ends the jump-out window
 		return "block"
 	return take_hit(direction)

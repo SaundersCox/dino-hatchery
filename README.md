@@ -22,13 +22,15 @@ Stages: **Low Nest** (platforms near the ground), **High Nest** (platforms high 
 
 ## Crouch, shield and parry
 
-Timing is inspired by Melee, in frames at 60 per second.
+Timing follows Melee Yoshi as described by [The Yoshi Guide](https://www.theyoshiguide.com), in frames at 60 per second.
 
 - **Crouch** takes 7 frames to go down and 8 to get up, and shrinks the hurtbox so spitter seeds pass overhead.
 - **Shield** puts the dino at full height at once, so you can duck and then pop up into a hit.
 - **Frames 1-6:** the dino is curling up and invincible. An attack is parried, and you can jump out.
 - **Projectiles** bounce back on frames 1-2 and are only blocked after that.
 - **Frame 7 on:** you are in the egg and cannot jump. Getting out takes 16 frames.
+
+This simplifies Melee, where Yoshi's powershield and shield bubbles can also be hit during frames 3-6 and stop the jump.
 
 ### Indicators
 
@@ -54,7 +56,7 @@ Landing from a dodge costs 10 frames, and then you can act while still sliding.
 
 ## Double jump
 
-Press Jump again in the air. It follows a set path for 70 frames: a brief dip, a floating rise until frame 54, then a fall.
+Press Jump again in the air. Like Yoshi's, it follows a set path for 70 frames: a brief dip, a floating rise until frame 54, then a fall.
 
 - **Armor:** while in it (white rim), you take damage but ignore knockback until your opponent has hit you a few times. Stronger hits push you only by the amount over the armor.
 - **Cancel:** attack during it to cut the rise short. This also drops the armor.
@@ -66,3 +68,9 @@ Choose it on the menu with Jump. Run right together to reach the nest. Headbutt 
 ## Versus
 
 Knock your opponent off the stage. The higher their damage %, the farther they fly. Each player has 3 lives.
+
+## Credits
+
+Movement and shield timing is based on how Yoshi plays in Super Smash Bros. Melee, using [The Yoshi Guide](https://www.theyoshiguide.com/home) as a reference. Some values are tuned or simplified for this game.
+
+This is a fan-inspired, original project. It is not affiliated with or endorsed by Nintendo or The Yoshi Guide, and uses no art, sounds or code from their games or site.
