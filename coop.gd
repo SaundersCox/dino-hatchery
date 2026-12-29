@@ -129,7 +129,7 @@ func _move_seeds(delta: float, dinos: Array) -> void:
 func _hurt(i: int, direction: int, projectile := false) -> String:
 	var dino: Fighter = main.fighters[i]
 	var result := dino.receive_hit(direction, projectile)
-	if result == "hit":
+	if result == "hit" or result == "armor":  # armor still costs a heart
 		hearts[i] -= 1
 		dino.damage = 0.0  # co-op uses hearts, so knockback stays small
 		dino.invulnerable = 1.0

@@ -34,7 +34,14 @@ This simplifies Melee, where Yoshi's powershield and shield bubbles can also be 
 
 ## Jumping
 
-Jumps from the ground have a 5-frame jumpsquat, which ducks the hurtbox low. Let go of Jump during it for a short hop. The second jump, in the air, is instant.
+Jumps from the ground have a 5-frame jumpsquat, which ducks the hurtbox low. Let go of Jump during it for a short hop. 
+
+## Double jump
+
+Press Jump again in the air. Like Yoshi's, it follows a set path for 70 frames: a brief dip, a floating rise until frame 54, then a fall.
+
+- **Armor:** while in it (white rim), you take damage but ignore knockback until your opponent has hit you a few times. Stronger hits push you only by the amount over the armor.
+- **Cancel:** attack during it to cut the rise short. This also drops the armor.
 
 ## Co-op: Egg Trail
 

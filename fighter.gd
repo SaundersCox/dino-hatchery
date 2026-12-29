@@ -21,6 +21,13 @@ const JUMP_SQUAT_FRAMES := 5
 const SQUAT_FRAMES := 7        # going down into a crouch
 const STAND_FRAMES := 8        # getting back up
 const SHORT_HOP := 0.72        # Melee's 1.8 short hop / 2.5 full hop speeds
+# Yoshi's double jump is a set 70-frame path with knockback armor.
+const DJ_FRAMES := 70
+const DJ_RISE_FRAME := 9   # holds, then dips slightly, before this
+const DJ_PEAK_FRAME := 54
+const DJ_SPEED := 420.0    # upward speed as the rise starts
+const DJ_DIP_SPEED := 60.0
+const ARMOR := 600.0       # knockback absorbed, in this game's units
 const SHIELD_MAX := 60.0
 const SHIELD_DRAIN := 0.28
 const SHIELD_REGEN := 0.07
@@ -53,6 +60,7 @@ var hitstun := 0.0
 var invulnerable := 0.0
 var guard := 0   # frames since the shield started, 0 = not shielding
 var drop := 0    # frames left while the egg opens
+var dj := 0     # frame of the double jump, 0 = not in one
 var squat := 0   # frames into the jumpsquat, 0 = not jumping
 var crouch := 0.0  # how far ducked, 0 to 1
 var shield_health := SHIELD_MAX
@@ -83,6 +91,7 @@ func respawn() -> void:
 	shield_health = SHIELD_MAX
 	squat = 0
 	crouch = 0.0
+	dj = 0
 
 
 func _physics_process(delta: float) -> void:
@@ -98,8 +107,12 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, 500.0 * delta)
 	else:
 		_control(delta)
+	if dj > 0:
+		_follow_double_jump()
 
 	move_and_slide()
+	if is_on_floor() and dj > 1:
+		dj = 0
 	queue_redraw()
 
 
@@ -131,7 +144,7 @@ func _shield(delta: float) -> bool:
 	return true
 
 
-# Something tries to hit this dino. Returns "parry", "block", "hit" or "miss".
+# Something tries to hit this dino. Returns "parry", "block", "armor", "hit" or "miss".
 func receive_hit(direction: int, projectile := false) -> String:
 	if invulnerable > 0.0:
 		return "miss"
@@ -143,8 +156,7 @@ func receive_hit(direction: int, projectile := false) -> String:
 		velocity.x = direction * 25.0  # Yoshi's egg barely slides
 		guard = maxi(guard, SHIELD_FULL_FRAME)  # a blocked hit ends the jump-out window
 		return "block"
-	take_hit(direction)
-	return "hit"
+	return take_hit(direction)
 
 
 func _control(delta: float) -> void:
@@ -180,7 +192,7 @@ func _control(delta: float) -> void:
 			_jump()
 		elif jumps_left > 0:
 			jumps_left -= 1
-			_jump()
+			_double_jump()
 
 	if attack_time >= 0.0:
 		attack_time += delta
@@ -188,6 +200,7 @@ func _control(delta: float) -> void:
 			attack_time = -1.0
 	elif Input.is_action_just_pressed(prefix + "_attack"):
 		attack_time = 0.0
+		dj = 0  # double jump cancel: keep the current speed, then fall
 		has_hit = false
 
 
@@ -202,6 +215,26 @@ func _jump(strength := 1.0) -> void:
 	velocity.y = -JUMP_SPEED * strength
 	buffer = 0.0
 	coyote = 0.0
+
+
+func _double_jump() -> void:
+	dj = 1
+	buffer = 0.0
+	# Full sideways speed at once, in whichever direction is held.
+	var direction := Input.get_axis(prefix + "_left", prefix + "_right")
+	velocity.x = direction * SPEED
+	if direction != 0.0:
+		facing = 1 if direction > 0.0 else -1
+
+
+func _follow_double_jump() -> void:
+	if dj == 1:
+		velocity.y = 0.0
+	elif dj < DJ_RISE_FRAME:
+		velocity.y = DJ_DIP_SPEED
+	else:
+		velocity.y = -DJ_SPEED * (DJ_PEAK_FRAME - dj) / float(DJ_PEAK_FRAME - DJ_RISE_FRAME)
+	dj = dj + 1 if dj < DJ_FRAMES else 0
 
 
 func attack_active() -> bool:
@@ -244,22 +277,34 @@ func hitbox() -> Rect2:
 
 
 # The more damage you have taken, the farther you fly.
-func take_hit(direction: int) -> void:
+func take_hit(direction: int) -> String:
 	damage += 9.0
 	var force := 320.0 + damage * 9.0
+	var stun := 0.12 + damage * 0.002
+	if dj > 0:
+		# Armor: you still take the damage, but only feel knockback above ARMOR.
+		if force <= ARMOR:
+			return "armor"
+		stun *= (force - ARMOR) / force
+		force -= ARMOR
 	velocity = Vector2(direction * 0.85, -0.55) * force
-	hitstun = 0.12 + damage * 0.002
+	hitstun = stun
+	dj = 0
 	attack_time = -1.0
 	guard = 0
 	drop = 0
 	squat = 0
 	crouch = 0.0
+	return "hit"
 
 
 func _draw() -> void:
 	var tint := Color.WHITE if hitstun > 0.0 else color
 	if invulnerable > 0.0 and int(invulnerable * 12.0) % 2 == 0:
 		tint.a = 0.35
+	if dj > 0:  # white rim while armored
+		for oval in OVALS:
+			draw_colored_polygon(_oval_points([oval[0], oval[1] + Vector2(3, 3), oval[2]]), Color.WHITE)
 	for i in OVALS.size():
 		var shade := tint.darkened(0.25) if i == 0 else tint  # back leg
 		draw_colored_polygon(_oval_points(OVALS[i]), shade)
