@@ -69,7 +69,7 @@ Landing from a dodge costs 10 frames, and then you can act while still sliding.
 
 ## Egg toss
 
-Click or tap where you want the egg. It leaves your hand 18 frames into a 54-frame throw, flies in an arc and breaks on whatever it hits. You're rooted on the ground until the throw ends.
+Click or tap where you want the egg. It leaves your hand 18 frames into a 54-frame throw, flies in an arc and breaks on whatever it hits. You're rooted on the ground until the throw ends: the dino squints, sweats, puffs and glows red until you can act again.
 
 In 1 v 1 an egg damages and launches the other dino. Eggs follow the same rules as lasers: reflected on frames 1-2 of the shield.
 

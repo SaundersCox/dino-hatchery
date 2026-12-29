@@ -729,6 +729,14 @@ func _draw() -> void:
 	if dj > 0:  # white rim while armored
 		for points in _outline(3.0):
 			draw_colored_polygon(points, Color.WHITE)
+	var straining := attack_time >= 0.0  # tossing an egg, until you can act again
+	if straining:
+		var red := Color(1.0, 0.18, 0.15, tint.a)
+		for points in _outline(3.5):
+			draw_colored_polygon(points, red)
+		var from: Vector2 = _ovals()[FIRST_HEAD_OVAL - 2][0]
+		var to: Vector2 = _ovals()[FIRST_HEAD_OVAL][0]
+		draw_line(Vector2(facing * from.x, from.y - 6.0), Vector2(facing * to.x, to.y + 6.0), red, 18.0)
 	var ovals := _ovals()
 	# A neck so the head sits on the body. Only the ovals can be hit.
 	var chest: Vector2 = ovals[FIRST_HEAD_OVAL - 2][0]
@@ -739,7 +747,13 @@ func _draw() -> void:
 		var shade := tint.darkened(0.25) if i == 0 else tint  # back leg
 		draw_colored_polygon(shapes[i], shade)
 	var eye: Vector2 = ovals[FIRST_HEAD_OVAL][0] + Vector2(3, -4)
-	draw_circle(Vector2(facing * eye.x, eye.y), 3.5, Color(0, 0, 0, tint.a))
+	if straining:  # squeezed shut: > facing right, < facing left
+		draw_polyline(PackedVector2Array([Vector2(facing * (eye.x - 4), eye.y - 5),
+				Vector2(facing * (eye.x + 3), eye.y), Vector2(facing * (eye.x - 4), eye.y + 5)]),
+				Color(0, 0, 0, tint.a), 2.5)
+		_draw_strain(ovals)
+	else:
+		draw_circle(Vector2(facing * eye.x, eye.y), 3.5, Color(0, 0, 0, tint.a))
 	if guard > 0 or drop > 0:
 		_draw_egg()
 	_draw_parry_text()
@@ -751,6 +765,24 @@ func _draw() -> void:
 	if attack_time >= 0.0 and attack_time < THROW_TIME:  # the egg in hand
 		var held := 1.0 + charge / MAX_CHARGE
 		draw_circle(Vector2(facing * 24.0, -24.0), 7.0 * held, Color(1.0, 0.98, 0.9))
+
+
+# A sweatdrop sliding off the back of the head and puffs of breath from the
+# snout, each fading as it goes.
+func _draw_strain(ovals: Array) -> void:
+	var head: Vector2 = ovals[FIRST_HEAD_OVAL][0]
+	var snout: Vector2 = ovals[FIRST_HEAD_OVAL + 1][0]
+	var drip := fmod(attack_time, 0.45) / 0.45
+	var drop_at := Vector2(facing * (head.x - 17.0 - 6.0 * drip), head.y - 16.0 + 16.0 * drip)
+	var water := Color(0.55, 0.85, 1.0, 1.0 - drip)
+	draw_circle(drop_at, 4.5, water)
+	draw_colored_polygon(PackedVector2Array([drop_at + Vector2(-4, -2), drop_at + Vector2(0, -11),
+			drop_at + Vector2(4, -2)]), water)
+	var puff := fmod(attack_time, 0.3) / 0.3
+	var mouth := Vector2(facing * (snout.x + 18.0 + 16.0 * puff), snout.y + 3.0)
+	var air := Color(1, 1, 1, 0.75 * (1.0 - puff))
+	for bit in [[Vector2(0, 0), 4.0], [Vector2(6, -4), 3.0], [Vector2(8, 3), 2.5]]:
+		draw_circle(mouth + Vector2(facing * bit[0].x, bit[0].y) * (0.6 + puff), bit[1] * (0.7 + puff), air)
 
 
 func _draw_egg() -> void:
