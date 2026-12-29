@@ -27,6 +27,10 @@ var cleared := false
 var enemies: Array[Dictionary] = []
 var waiting: Array[Dictionary] = []  # seen on the next screen, not yet awake
 var go_tween: Tween
+var frame := 0
+var seed := 0        # decides what the enemies do; shared by both players online
+var built := -1      # the last area whose platforms exist
+var go_shown := -1   # the area whose GO sign has been shown
 var lasers: Array[Dictionary] = []
 var camera: Camera2D
 var hud: Label
@@ -35,7 +39,12 @@ var hud: Label
 func _ready() -> void:
 	main._add_platform(Rect2(-200, main.FLOOR_Y, AREA + 200, 200), false)
 	_build_area(0)
-	main._add_fighter("p1", main.COLORS[main.picks[0]], Vector2(200, 450), 1)
+	if main.mode == main.Mode.COOP:
+		main._add_fighter("p1", main.COLORS[main.picks[0]], Vector2(200, 450), 1)
+		main._add_fighter("p2", main.COLORS[main.picks[1]], Vector2(320, 450), 1)
+	else:
+		main._add_fighter("p1", main.COLORS[main.picks[0]], Vector2(200, 450), 1)
+		seed = randi()
 	enemies = _make_enemies(0)
 	camera = Camera2D.new()
 	camera.position = Vector2(AREA / 2.0, 360)
@@ -51,21 +60,26 @@ func _layout(index: int) -> Dictionary:
 
 # Adds the three platforms of an area. The floor under them is added with it.
 func _build_area(index: int) -> void:
+	if index <= built:
+		return  # already there, from before a rewind
+	built = index
+	# Rewinding can't replay a moving platform's push, so they hold still online.
+	var swing: float = 0.0 if main.mode == main.Mode.COOP else _layout(index).swing
 	var left := index * AREA
 	var layout := _layout(index)
 	if index > 0:
 		main._add_platform(Rect2(left, main.FLOOR_Y, AREA, 200), false)
-	main._add_platform(Rect2(left + 300, main.FLOOR_Y - layout.side, 200, 16), true, layout.swing, 1.0)
+	main._add_platform(Rect2(left + 300, main.FLOOR_Y - layout.side, 200, 16), true, swing, 1.0)
 	main._add_platform(Rect2(left + 540, main.FLOOR_Y - layout.middle, 200, 16), true)
-	main._add_platform(Rect2(left + 780, main.FLOOR_Y - layout.side, 200, 16), true, layout.swing, -1.0)
+	main._add_platform(Rect2(left + 780, main.FLOOR_Y - layout.side, 200, 16), true, swing, -1.0)
 
 
-# One enemy on the floor and one on the right-hand platform. Call right after
-# that area is built.
+# One enemy on the floor and one on the right-hand platform. Platforms are added
+# four per area (the first area's floor, then three, then floor and three), so the
+# right-hand one has a fixed place in the list.
 func _make_enemies(index: int) -> Array[Dictionary]:
 	var left := index * AREA
-	var right_platform: int = main.platforms.size() - 1
-	return [_enemy(left + 1150, -1, 90), _enemy(left + 900, right_platform, 150)]
+	return [_enemy(left + 1150, -1, 90), _enemy(left + 900, 3 + 4 * index, 150)]
 
 
 func _enemy(x: float, platform: int, wait: int) -> Dictionary:
@@ -85,23 +99,31 @@ func body_of(enemy: Dictionary) -> Rect2:
 
 
 func step(delta: float) -> void:
+	advance(delta)
+	present()
+
+
+# One frame of the game. Only changes state that save_state covers.
+func advance(delta: float) -> void:
+	frame += 1
 	main._move_platforms(delta)
-	var dino: Fighter = main.fighters[0]
-	_move_enemies(dino)
-	_move_lasers(delta, dino)
+	_move_enemies()
+	_move_lasers(delta)
 
 	var left := area * AREA
 	if enemies.is_empty() and not cleared:
 		cleared = true
 		_build_area(area + 1)
 		waiting = _make_enemies(area + 1)
-		_flash_go()
 	# The way right only opens once the area is clear.
 	var right := left + AREA * (2.0 if cleared else 1.0)
-	dino.position.x = clampf(dino.position.x, camera.position.x - AREA / 2.0 + 30.0, right - 30.0)
+	var lead := -INF
+	for dino in main.fighters:
+		dino.position.x = clampf(dino.position.x, camera.position.x - AREA / 2.0 + 30.0, right - 30.0)
+		lead = maxf(lead, dino.position.x)
 	var target := left + AREA / 2.0
 	if cleared:
-		target = clampf(dino.position.x, target, left + AREA * 1.5)
+		target = clampf(lead, target, left + AREA * 1.5)
 	camera.position.x = move_toward(camera.position.x, target, 700.0 * delta)
 	if cleared and camera.position.x >= left + AREA * 1.5 - 1.0:
 		area += 1
@@ -109,14 +131,76 @@ func step(delta: float) -> void:
 		lasers.clear()
 		enemies = waiting.duplicate()
 		waiting.clear()
-
 	if lives <= 0:
-		_game_over()
+		main.game_over = true
+
+
+# Updates the signs and score to match the state.
+func present() -> void:
+	if main.game_over:
+		_show_game_over()
+	else:
+		if main.banner.text.begins_with("GAME OVER"):
+			main.banner.text = ""
+		if cleared and go_shown != area:
+			go_shown = area
+			_flash_go()
 	_update_hud()
 	queue_redraw()
 
 
-func _move_enemies(dino: Fighter) -> void:
+func restart() -> void:
+	lives = 3
+	score = 0
+	area = 0
+	cleared = false
+	go_shown = -1
+	lasers.clear()
+	waiting.clear()
+	enemies = _make_enemies(0)
+	camera.position.x = AREA / 2.0
+	main.game_over = false
+	for i in main.fighters.size():
+		var dino: Fighter = main.fighters[i]
+		dino.respawn()
+		dino.position = Vector2(200 + 120 * i, 450)
+
+
+func save_state() -> Dictionary:
+	return {"frame": frame, "lives": lives, "score": score, "area": area, "cleared": cleared,
+			"enemies": enemies.duplicate(true), "waiting": waiting.duplicate(true),
+			"lasers": lasers.duplicate(true), "camera": camera.position.x, "over": main.game_over}
+
+
+func load_state(state: Dictionary) -> void:
+	_build_area(state.area + (1 if state.cleared else 0))
+	frame = state.frame
+	lives = state.lives
+	score = state.score
+	area = state.area
+	cleared = state.cleared
+	enemies.assign(state.enemies.duplicate(true))
+	waiting.assign(state.waiting.duplicate(true))
+	lasers.assign(state.lasers.duplicate(true))
+	camera.position.x = state.camera
+	main.game_over = state.over
+
+
+# The same "random" choice on both players' machines.
+func _chance(enemy: Dictionary) -> float:
+	return (hash([seed, frame, int(enemy.x)]) % 1000) / 1000.0
+
+
+# The dino closest to this enemy.
+func _nearest(x: float) -> Fighter:
+	var best: Fighter = main.fighters[0]
+	for dino in main.fighters:
+		if absf(dino.position.x - x) < absf(best.position.x - x):
+			best = dino
+	return best
+
+
+func _move_enemies() -> void:
 	for enemy in enemies:
 		if enemy.get("again", 0) > 0:
 			enemy.again -= 1
@@ -124,10 +208,10 @@ func _move_enemies(dino: Fighter) -> void:
 				_fire(enemy)
 		match enemy.state:
 			"wait":
-				enemy.dir = 1 if dino.position.x > enemy.x else -1
+				enemy.dir = 1 if _nearest(enemy.x).position.x > enemy.x else -1
 				enemy.wait -= 1
 				if enemy.wait <= 0:
-					enemy.state = "hop" if area == 0 or randf() < HOP_CHANCE else "aim"
+					enemy.state = "hop" if area == 0 or _chance(enemy) < HOP_CHANCE else "aim"
 					enemy.frame = 0
 			"aim":
 				enemy.frame += 1
@@ -174,7 +258,7 @@ func _laser_box(laser: Dictionary) -> Rect2:
 	return Rect2(laser.pos - Vector2(14, 3), Vector2(28, 6))
 
 
-func _move_lasers(delta: float, dino: Fighter) -> void:
+func _move_lasers(delta: float) -> void:
 	for laser in lasers.duplicate():
 		laser.pos.x += laser.dir * LASER_SPEED * delta
 		var box := _laser_box(laser)
@@ -185,30 +269,33 @@ func _move_lasers(delta: float, dino: Fighter) -> void:
 					enemies.erase(enemy)
 					score += POINTS
 					gone = true
-		elif not gone and dino.is_hit_by(box):
-			var result := dino.receive_hit(laser.dir, box, true)
-			if result == "reflect":
-				laser.dir *= -1  # a power shield sends it back
-				laser.friendly = true
-			elif result != "miss":
-				gone = true
-				if result == "hit" or result == "armor":
-					lives -= 1
-					dino.damage = 0.0  # lives count here, so knockback stays small
-					dino.invulnerable = 1.5
+		else:
+			for dino in main.fighters:
+				if gone or laser.friendly or not dino.is_hit_by(box):
+					continue
+				var result: String = dino.receive_hit(laser.dir, box, true)
+				if result == "reflect":
+					laser.dir *= -1  # a power shield sends it back
+					laser.friendly = true
+				elif result != "miss":
+					gone = true
+					if result == "hit" or result == "armor":
+						lives -= 1
+						dino.damage = 0.0  # lives count here, so knockback stays small
+						dino.invulnerable = 1.5
 		if gone:
 			lasers.erase(laser)
 
 
-func _game_over() -> void:
-	main.game_over = true
+func _show_game_over() -> void:
 	if go_tween:
 		go_tween.kill()
 	main.banner.modulate.a = 1.0
-	main.banner.text = "GAME OVER\nScore: %d\n%s" % [score,
-			"Tap AGAIN or MENU" if main.touch else "R: play again      Esc: menu"]
-	for dino in main.fighters:
-		dino.set_physics_process(false)
+	var again: String = "Tap AGAIN or MENU" if main.touch else "R: play again      Esc: menu"
+	main.banner.text = "GAME OVER\nScore: %d\n%s" % [score, again]
+	if main.mode == main.Mode.SOLO:
+		for dino in main.fighters:
+			dino.set_physics_process(false)
 
 
 func _update_hud() -> void:

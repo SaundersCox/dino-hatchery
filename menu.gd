@@ -11,6 +11,9 @@ var info: Label
 var start_button: Button
 var help: Panel
 var help_button: Button
+var lobby: Panel
+var lobby_text: Label
+var copy_button: Button
 
 
 func _ready() -> void:
@@ -34,6 +37,7 @@ func _ready() -> void:
 	var github := _button("GitHub", Vector2(1090, 640), Vector2(160, 56))
 	github.add_theme_font_size_override("font_size", 24)
 	github.pressed.connect(OS.shell_open.bind("https://github.com/SaundersCox/dino-hatchery"))
+	_build_lobby()
 	_build_help()
 	_refresh()
 
@@ -108,7 +112,7 @@ func _build_help() -> void:
 	help.add_theme_stylebox_override("panel", back)
 	var lines := [
 		"Solo: clear each area to scroll on. 3 lives, 100 points per enemy.",
-		"Co-op (invite link) and 1v1: coming soon.",
+		"Co-op: START makes an invite link; share your 3 lives. 1v1: coming soon.",
 		"Reflect a laser to defeat whoever fired it: Shield on frame 1 or 2.",
 		"Parry: get hit on your uncovered head while curling up, then jump out.",
 		"Tip: it is much easier if you crouch, shield, then jump fast. Your head rises into high shots.",
@@ -169,20 +173,97 @@ func toggle_help() -> void:
 
 
 func choose_mode(index: int) -> void:
-	if mode_buttons[index].disabled:
+	if mode_buttons[index].disabled or lobby.visible:
 		return
 	main.mode = index
 	_refresh()
 
 
 func change_color(step: int) -> void:
+	if lobby.visible:
+		return
 	main.picks[0] = posmod(main.picks[0] + step, main.COLORS.size())
 	_refresh()
 
 
 func start() -> void:
-	if main.can_start() and not help.visible:
+	if not main.can_start() or help.visible or lobby.visible:
+		return
+	if main.mode == main.Mode.COOP:
+		_connect()
+		main.net.host(main.picks[0])
+	else:
 		main.start_fight.call_deferred()
+
+
+# Opened from an invite link.
+func join(code: String) -> void:
+	_refresh()
+	_connect()
+	main.net.join(code, main.picks[0])
+
+
+func _connect() -> void:
+	var net := Net.new()
+	main.net = net
+	main.add_child(net)
+	lobby.visible = true
+	copy_button.visible = false
+	net.status.connect(func(text):
+		lobby_text.text = text
+		copy_button.visible = net.hosting and not net.code.is_empty())
+	net.connected.connect(func():
+		main.picks = [net.my_color, net.their_color] if net.hosting else [net.their_color, net.my_color]
+		if main.picks[1] == main.picks[0]:  # tell the two dinos apart
+			main.picks[1] = (main.picks[0] + 2) % main.COLORS.size()
+		main.start_online.call_deferred())
+
+
+func _cancel() -> void:
+	if main.net:
+		main.net.close()
+		main.net.queue_free()
+		main.net = null
+	lobby.visible = false
+
+
+func _build_lobby() -> void:
+	lobby = Panel.new()
+	lobby.position = Vector2(140, 240)
+	lobby.size = Vector2(1000, 420)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.09, 0.08, 0.18, 0.98)
+	back.set_corner_radius_all(32)
+	lobby.add_theme_stylebox_override("panel", back)
+	lobby_text = Label.new()
+	lobby_text.position = Vector2(40, 40)
+	lobby_text.size = Vector2(920, 220)
+	lobby_text.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	lobby_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lobby_text.add_theme_font_size_override("font_size", 28)
+	lobby.add_child(lobby_text)
+	copy_button = Button.new()
+	copy_button.text = "COPY LINK"
+	copy_button.position = Vector2(210, 300)
+	copy_button.size = Vector2(280, 80)
+	copy_button.focus_mode = Control.FOCUS_NONE
+	copy_button.add_theme_font_size_override("font_size", 28)
+	copy_button.pressed.connect(func():
+		DisplayServer.clipboard_set(main.net.invite_link())
+		copy_button.text = "COPIED")
+	_round(copy_button)
+	lobby.add_child(copy_button)
+	var cancel := Button.new()
+	cancel.text = "CANCEL"
+	cancel.position = Vector2(530, 300)
+	cancel.size = Vector2(260, 80)
+	cancel.focus_mode = Control.FOCUS_NONE
+	cancel.add_theme_font_size_override("font_size", 28)
+	cancel.pressed.connect(_cancel)
+	_round(cancel)
+	lobby.add_child(cancel)
+	lobby.visible = false
+	add_child(lobby)
 
 
 func _refresh() -> void:
@@ -190,8 +271,8 @@ func _refresh() -> void:
 		mode_buttons[i].modulate = Color("ffe45c") if i == main.mode else Color.WHITE
 	info.text = [
 		"Side-scroller: reflect the lasers to defeat the enemies.",
-		"Invite a friend to the level.\nComing soon: online play isn't built yet.",
-		"1v1 stages: Low Nest, High Nest, Seesaw.\nComing soon: online play isn't built yet.",
+		"Play the side-scroller together: START gives you an invite link.",
+		"1v1 stages: Low Nest, High Nest, Seesaw.\nComing soon.",
 	][main.mode]
 	preview.color = main.COLORS[main.picks[0]]
 	start_button.disabled = not main.can_start()

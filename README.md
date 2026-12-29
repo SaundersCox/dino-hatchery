@@ -8,13 +8,13 @@ Open Godot, import `project.godot` and press F5.
 
 ## Modes
 
-- **Solo:** a side-scroller. Each area has two enemies, one on the floor and one on a platform. Defeat both to scroll to the next area. 3 lives, 100 points per enemy.
-- **Co-op:** online play with an invite link, coming soon.
-- **1v1:** coming later.
+- **Solo:** side-scroll through the areas, reflecting lasers.
+- **Co-op:** the same level with a partner, sharing 3 lives. Press **START**, send the invite link, and the game begins when they open it. After a game over, either player can restart.
+- **1v1:** not built yet.
 
-**Reflecting is your only weapon in solo.** The enemies fire lasers: only short hop shots in the first area, high enough to crouch under. After that they also fire standing shots, and their hop shot is followed by a standing one: 39 frames later in the second area, 24 after that. Shield so the laser arrives on frame 1 or 2 and it flies back and defeats whoever fired it.
+### How online play works
 
-A **parry** is different: a shot touches only your head, which the shield doesn't cover yet, while you're still curling up and invincible, and you jump out by frame 6. From frame 3 a shot that hits your body is only blocked, and you can't jump.
+The two browsers connect directly to each other (WebRTC). A small server (the Planatee backend, `/api/game/rooms`) only passes the connection details between them under a room code. Each side runs the whole game, guesses the partner's buttons and rewinds when a guess was wrong (rollback, `rollback.gd`). Your own presses take effect one frame later. Some networks block direct connections, and there is no relay for that case. The swinging platforms hold still in co-op.
 
 ## Controls
 

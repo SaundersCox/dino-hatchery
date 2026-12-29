@@ -42,9 +42,9 @@ func _ready() -> void:
 	jump.position = JUMP_AT + Vector2(-62, -52)
 	add_child(jump)
 	for data in BUTTONS:
-		if data[0] == "p1_attack" and main.mode == main.Mode.SOLO:
+		if data[0] == "p1_attack" and main.mode != main.Mode.VERSUS:
 			continue  # no eggs in solo
-		if data[0] == "p1_parry" and main.mode != main.Mode.SOLO:
+		if data[0] == "p1_parry" and main.mode == main.Mode.VERSUS:
 			continue
 		var radius: float = data[3]
 		var button := TouchScreenButton.new()

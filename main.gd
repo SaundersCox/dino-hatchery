@@ -36,6 +36,8 @@ var ui: CanvasLayer
 var menu: Menu
 var level: Level
 var eggs: Eggs
+var net: Net          # the connection to the other player, in co-op
+var session: Rollback
 var touch := DisplayServer.is_touchscreen_available()
 
 
@@ -54,11 +56,32 @@ func _ready() -> void:
 		menu = Menu.new()
 		menu.main = self
 		add_child(menu)
+		var code := Net.invite_code()
+		if not code.is_empty() and not Net.used_invite:
+			Net.used_invite = true
+			mode = Mode.COOP
+			menu.join(code)
 
 
-# Solo is the only mode that can be played until online play exists.
+# 1v1 comes later.
 func can_start() -> bool:
-	return mode == Mode.SOLO
+	return mode != Mode.VERSUS
+
+
+# Both players are connected: start the level and keep the two in step.
+func start_online() -> void:
+	mode = Mode.COOP
+	stage = 0
+	start_fight()
+	level.seed = net.seed
+	for fighter in fighters:
+		fighter.online = true
+		fighter.set_physics_process(false)
+	session = Rollback.new()
+	session.main = self
+	session.net = net
+	session.player = 0 if net.hosting else 1
+	add_child(session)
 
 
 func start_fight() -> void:
@@ -73,7 +96,7 @@ func start_fight() -> void:
 	eggs = Eggs.new()
 	eggs.main = self
 	add_child(eggs)
-	if mode == Mode.SOLO:
+	if mode != Mode.VERSUS:
 		level = Level.new()
 		level.main = self
 		add_child(level)
@@ -176,7 +199,7 @@ func _add_fighter(prefix: String, color: Color, spawn: Vector2, facing: int) -> 
 	fighter.spawn = spawn
 	fighter.position = spawn
 	fighter.facing = facing
-	fighter.can_toss = mode != Mode.SOLO  # in solo, lasers are your weapon
+	fighter.can_toss = mode == Mode.VERSUS  # in solo, lasers are your weapon
 	add_child(fighter)
 	fighters.append(fighter)
 
@@ -195,6 +218,9 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("menu"):
 		fighting = false
 		get_tree().reload_current_scene()
+		return
+	if session:
+		session.step()  # "restart" travels with the other inputs
 		return
 	if Input.is_action_just_pressed("restart"):
 		get_tree().reload_current_scene()

@@ -78,6 +78,19 @@ const CROUCH_OVALS := [
 	[Vector2(31, 18), Vector2(14, 12), 0.0],
 ]
 
+# Buttons as bits, for online play where both players' inputs are replayed.
+const BUTTONS := {"left": 1, "right": 2, "jump": 4, "crouch": 8, "shield": 16, "parry": 32, "attack": 64}
+const AGAIN_BIT := 128
+# Everything that changes as the game runs, for rewinding.
+const STATE := ["position", "velocity", "facing", "jumps_left", "coyote", "buffer", "attack_time",
+		"egg_to_throw", "egg_offset", "auto_jump", "parried", "attack_window", "fast_falling",
+		"charge", "hitstun", "invulnerable", "guard", "drop", "dodge", "dodge_velocity",
+		"dodge_buffer", "helpless", "land_lag", "sliding", "recent_y", "waveland_open",
+		"parry_flash", "dj", "squat", "crouch", "shield_health", "damage", "buttons", "last_buttons"]
+
+var online := false  # reads "buttons" instead of the keyboard
+var buttons := 0
+var last_buttons := 0
 var prefix := "p1"
 var color := Color.WHITE
 var spawn := Vector2.ZERO
@@ -128,6 +141,51 @@ func _ready() -> void:
 	collision_mask = 1
 
 
+func held(button: String) -> bool:
+	if online:
+		return buttons & BUTTONS[button] != 0
+	return Input.is_action_pressed(prefix + "_" + button)
+
+
+func tapped(button: String) -> bool:
+	if online:
+		return buttons & ~last_buttons & BUTTONS[button] != 0
+	return Input.is_action_just_pressed(prefix + "_" + button)
+
+
+func axis(negative: String, positive: String) -> float:
+	if online:
+		return float(held(positive)) - float(held(negative))
+	return Input.get_axis(prefix + "_" + negative, prefix + "_" + positive)
+
+
+func save_state() -> Dictionary:
+	var state := {}
+	for key in STATE:
+		var value = get(key)
+		state[key] = value.duplicate() if value is Array else value
+	state.on_floor = is_on_floor()
+	state.dropping = dropping_from.map(func(entry): return entry[1])
+	return state
+
+
+func load_state(state: Dictionary) -> void:
+	_end_drop()
+	# Whether it is on the floor is remembered inside the physics body, so move it
+	# a hair at the saved spot to put that back.
+	position = state.position
+	velocity = Vector2(0, 10.0 if state.on_floor else -10.0)
+	move_and_slide()
+	for key in STATE:
+		var value = state[key]
+		set(key, value.duplicate() if value is Array else value)
+	var world = get_parent()
+	for index in state.dropping:
+		add_collision_exception_with(world.bodies[index])
+		dropping_from.append([world.bodies[index], index])
+	queue_redraw()
+
+
 func respawn() -> void:
 	position = spawn
 	velocity = Vector2.ZERO
@@ -166,7 +224,7 @@ func _physics_process(delta: float) -> void:
 		jumps_left = 1
 	velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL if hitstun <= 0.0 else 2000.0)
 
-	if Input.is_action_just_pressed(prefix + "_shield") and (squat > 0 or not is_on_floor()):
+	if tapped("shield") and (squat > 0 or not is_on_floor()):
 		dodge_buffer = DODGE_BUFFER
 	if hitstun > 0.0:
 		dodge_buffer = 0.0
@@ -178,7 +236,7 @@ func _physics_process(delta: float) -> void:
 		land_lag -= 1
 		velocity.x = move_toward(velocity.x, 0.0, SLIDE_FRICTION * delta)
 	elif helpless:
-		var drift := Input.get_axis(prefix + "_left", prefix + "_right")
+		var drift := axis("left", "right")
 		velocity.x = move_toward(velocity.x, drift * SPEED * 0.6, AIR_ACCEL * 0.5 * delta)
 	elif dodge_buffer > 0.0 and squat == 0 and not is_on_floor():
 		_start_air_dodge()
@@ -187,7 +245,7 @@ func _physics_process(delta: float) -> void:
 	dodge_buffer = maxf(dodge_buffer - delta, 0.0)
 	if dj > 0:
 		_follow_double_jump()
-	if can_fast_fall() and Input.is_action_just_pressed(prefix + "_crouch"):
+	if can_fast_fall() and tapped("crouch"):
 		fast_falling = true
 	if fast_falling:
 		velocity.y = FAST_FALL
@@ -213,10 +271,10 @@ func _physics_process(delta: float) -> void:
 func _shield(delta: float) -> bool:
 	# Already shielding, then tap Down: fall through the platform. Holding Down
 	# first and then shielding is a crouch parry instead.
-	if guard > 0 and is_on_floor() and Input.is_action_just_pressed(prefix + "_crouch") and _drop_through():
+	if guard > 0 and is_on_floor() and tapped("crouch") and _drop_through():
 		guard = 0
 		return true
-	if attack_window > 0 and Input.is_action_just_pressed(prefix + "_attack"):
+	if attack_window > 0 and tapped("attack"):
 		guard = 0
 		drop = 0
 		return false
@@ -224,7 +282,7 @@ func _shield(delta: float) -> bool:
 		drop -= 1
 	elif guard > 0:
 		guard += 1
-		var jump_out := guard <= GUARD_ON_FRAMES and Input.is_action_just_pressed(prefix + "_jump")
+		var jump_out := guard <= GUARD_ON_FRAMES and tapped("jump")
 		# The Parry button waits out the whole window first.
 		if jump_out or (auto_jump and guard == GUARD_ON_FRAMES + 1):
 			guard = 0
@@ -240,11 +298,11 @@ func _shield(delta: float) -> bool:
 			guard = 0
 			shield_health = SHIELD_MAX / 2.0
 			hitstun = 3.0
-		elif guard > SHIELD_FULL_FRAME and not Input.is_action_pressed(prefix + "_shield"):
+		elif guard > SHIELD_FULL_FRAME and not held("shield"):
 			guard = 0
 			drop = DROP_FRAMES
-	elif is_on_floor() and attack_time < 0.0 and squat == 0 and (Input.is_action_just_pressed(prefix + "_shield") or Input.is_action_just_pressed(prefix + "_parry")):
-		auto_jump = Input.is_action_just_pressed(prefix + "_parry")
+	elif is_on_floor() and attack_time < 0.0 and squat == 0 and (tapped("shield") or tapped("parry")):
+		auto_jump = tapped("parry")
 		guard = 1
 		parried = false
 		buffer = 0.0
@@ -301,13 +359,13 @@ func _control(delta: float) -> void:
 	if _shield(delta):
 		crouch = 0.0  # the shield pops you up to full height
 		return
-	if is_on_floor() and squat == 0 and attack_time < 0.0 and Input.is_action_pressed(prefix + "_crouch"):
+	if is_on_floor() and squat == 0 and attack_time < 0.0 and held("crouch"):
 		crouch = minf(crouch + 1.0 / SQUAT_FRAMES, 1.0)
 	elif attack_time >= 0.0 or not is_on_floor() or squat > 0:
 		crouch = 0.0
 	else:
 		crouch = maxf(crouch - 1.0 / STAND_FRAMES, 0.0)
-	var direction := Input.get_axis(prefix + "_left", prefix + "_right")
+	var direction := axis("left", "right")
 	if crouch > 0:
 		direction = 0.0
 	var accel := ACCEL if is_on_floor() else AIR_ACCEL
@@ -317,14 +375,14 @@ func _control(delta: float) -> void:
 	if direction != 0.0 and attack_time < 0.0:
 		facing = 1 if direction > 0.0 else -1
 
-	if Input.is_action_just_pressed(prefix + "_jump"):
+	if tapped("jump"):
 		buffer = JUMP_BUFFER
 	if squat > 0:
 		buffer = 0.0
 		squat += 1
 		if squat > JUMP_SQUAT_FRAMES:
 			# Still holding jump: full hop. Already let go: short hop.
-			_jump(1.0 if Input.is_action_pressed(prefix + "_jump") else SHORT_HOP)
+			_jump(1.0 if held("jump") else SHORT_HOP)
 	elif buffer > 0.0:
 		if is_on_floor():
 			_start_jump()
@@ -339,14 +397,14 @@ func _control(delta: float) -> void:
 		attack_time += delta
 		if before < THROW_TIME and attack_time >= THROW_TIME:
 			# Holding Toss keeps the egg in hand, building a longer, higher throw.
-			if aim_at == Vector2.INF and charge < MAX_CHARGE and Input.is_action_pressed(prefix + "_attack"):
+			if aim_at == Vector2.INF and charge < MAX_CHARGE and held("attack"):
 				charge += delta
 				attack_time = before
 			else:
 				_release_egg()
 		if attack_time >= ATTACK_TOTAL:
 			attack_time = -1.0
-	elif attack_window > 0 and Input.is_action_just_pressed(prefix + "_attack"):
+	elif attack_window > 0 and tapped("attack"):
 		attack_window = 0  # one attack for each parry
 		attack_time = 0.0
 		aim_at = Vector2.INF
@@ -392,8 +450,8 @@ func _jump(strength := 1.0) -> void:
 func _start_air_dodge() -> void:
 	# Jump doubles as "up". Left or right alone is a 0 degree dodge.
 	var aim := Vector2(
-		Input.get_axis(prefix + "_left", prefix + "_right"),
-		Input.get_axis(prefix + "_jump", prefix + "_crouch"))
+		axis("left", "right"),
+		axis("jump", "crouch"))
 	# You may still be holding Jump from the double jump, so with Left or Right
 	# held it doesn't count as "up" then.
 	if dj > 0 and aim.x != 0.0:
@@ -477,7 +535,7 @@ func _double_jump() -> void:
 	dj = 1
 	buffer = 0.0
 	# Full sideways speed at once, in whichever direction is held.
-	var direction := Input.get_axis(prefix + "_left", prefix + "_right")
+	var direction := axis("left", "right")
 	velocity.x = direction * SPEED
 	if direction != 0.0:
 		facing = 1 if direction > 0.0 else -1
