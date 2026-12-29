@@ -17,7 +17,7 @@ Open Godot, import `project.godot` and press F5.
 - **Left click** (or tap the level on a phone) to toss an egg in an arc to that spot. As in Melee it takes 54 frames and leaves on frame 18, and you are stuck on the ground until it ends.
 - Eggs break on whatever they hit. A shield can reflect or parry one, like a laser.
 - You start with 2 eggs and get 1 more for each area you clear. An enemy defeated with an egg is worth 50.
-- Every third area is a boss with 5 health (a placeholder for now). Each egg or reflected laser takes 1.
+- Every third area is a boss (not designed yet) with 5 health. Each egg or reflected laser takes 1.
 
 ### How online play works
 

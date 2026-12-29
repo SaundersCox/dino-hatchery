@@ -44,7 +44,9 @@ var go_shown := -1   # the area whose GO sign has been shown
 var popups: Array[Dictionary] = []  # points that ride above a dino, so a jump cannot cover them
 var lasers: Array[Dictionary] = []
 var camera: Camera2D
-var hud: Label
+var lives_label: Label
+var egg_counter: Counter
+var score_counter: Counter
 
 
 func _ready() -> void:
@@ -61,7 +63,10 @@ func _ready() -> void:
 	camera.position = Vector2(AREA / 2.0, 360)
 	add_child(camera)
 	camera.make_current()
-	hud = main._add_label(Vector2(40, 20 if main.touch else 650), 30)
+	var y := 20 if main.touch else 650
+	lives_label = main._add_label(Vector2(40, y), 30)
+	egg_counter = main._add_counter(Vector2(200, y), 30, "Eggs", 3)  # swells three times
+	score_counter = main._add_counter(Vector2(360, y), 30, "Score", 1, true)
 	_update_hud()
 
 
@@ -385,7 +390,9 @@ func _show_game_over() -> void:
 
 
 func _update_hud() -> void:
-	hud.text = "Lives: %d      Eggs: %d      Score: %d" % [maxi(lives, 0), ammo, score]
+	lives_label.text = "Lives: %d" % maxi(lives, 0)
+	egg_counter.show_value(ammo)
+	score_counter.show_value(score)
 
 
 func _draw() -> void:
@@ -402,10 +409,8 @@ func _draw() -> void:
 	for enemy in enemies:
 		if enemy.boss:
 			var at := Vector2(camera.position.x - AREA / 2.0, 170)
-			draw_string(ThemeDB.fallback_font, at, "BOSS PLACEHOLDER", HORIZONTAL_ALIGNMENT_CENTER, AREA, 48,
-					Color("d2a8ff"))
-			draw_string(ThemeDB.fallback_font, at + Vector2(0, 40), "HP %d / %d" % [enemy.health, BOSS_HEALTH],
-					HORIZONTAL_ALIGNMENT_CENTER, AREA, 28, Color.WHITE)
+			draw_string(ThemeDB.fallback_font, at, "HP %d / %d" % [enemy.health, BOSS_HEALTH],
+					HORIZONTAL_ALIGNMENT_CENTER, AREA, 32, Color("d2a8ff"))
 	for laser in lasers:
 		draw_rect(_laser_box(laser), Color.CYAN if laser.friendly else Color("ff3b30"))
 

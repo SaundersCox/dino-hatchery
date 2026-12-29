@@ -33,6 +33,7 @@ var fighters: Array[Fighter] = []
 var platforms: Array[Rect2] = []
 var bodies: Array[AnimatableBody2D] = []  # same order as platforms
 var hud: Array[Label] = []
+var egg_counters: Array = []  # 1 v 1: one for each player
 var banner: Label
 var game_over := false
 var ui: CanvasLayer
@@ -112,7 +113,9 @@ func start_fight() -> void:
 	_add_fighter("p1", COLORS[picks[0]], Vector2(400, 180), 1)
 	_add_fighter("p2", COLORS[picks[1]], Vector2(880, 180), -1)
 	var y := 20 if touch else 640  # keep clear of the thumb buttons
-	hud = [_add_label(Vector2(100, y), 32), _add_label(Vector2(720 if touch else 880, y), 32)]
+	var right := 660 if touch else 800
+	hud = [_add_label(Vector2(40, y), 30), _add_label(Vector2(right, y), 30)]
+	egg_counters = [_add_counter(Vector2(360, y), 30, "Eggs", 3), _add_counter(Vector2(right + 320, y), 30, "Eggs", 3)]
 	var match_rules := Versus.new()
 	match_rules.main = self
 	rules = match_rules
@@ -227,6 +230,17 @@ func _add_fighter(prefix: String, color: Color, spawn: Vector2, facing: int) -> 
 	fighter.can_toss = false  # eggs are aimed by click or tap, from a supply
 	add_child(fighter)
 	fighters.append(fighter)
+
+
+func _add_counter(at: Vector2, font_size: int, caption: String, pulses := 1, rolls := false) -> Counter:
+	var counter := Counter.new()
+	counter.position = at
+	counter.caption = caption
+	counter.pulses = pulses
+	counter.rolls = rolls
+	counter.add_theme_font_size_override("font_size", font_size)
+	ui.add_child(counter)
+	return counter
 
 
 func _add_label(at: Vector2, font_size: int) -> Label:
