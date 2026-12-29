@@ -39,6 +39,7 @@ jobs:
           mkdir -p build/web
           "$RUNNER_TEMP/Godot_v$GODOT_VERSION-stable_linux.x86_64" --headless --export-release Web build/web/index.html
           test -f build/web/index.wasm
+          cp fonts/Fredoka.ttf fonts/OFL.txt build/web/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web

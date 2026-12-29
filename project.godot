@@ -5,6 +5,9 @@ config_version=5
 config/name="Dino Hatchery"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.4")
+config/icon="res://icon.svg"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.043, 0.051, 0.133, 1)
 
 [display]
 
@@ -12,6 +15,10 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
+
+[gui]
+
+theme/custom_font="res://fonts/friendly.tres"
 
 [rendering]
 

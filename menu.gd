@@ -28,6 +28,9 @@ func _ready() -> void:
 	color_label = _text("", Vector2(0, 403), 32)
 	start_button = _button("START", Vector2(490, 520), Vector2(300, 100))
 	start_button.pressed.connect(start)
+	var github := _button("GitHub", Vector2(1090, 640), Vector2(160, 56))
+	github.add_theme_font_size_override("font_size", 24)
+	github.pressed.connect(OS.shell_open.bind("https://github.com/SaundersCox/dino-hatchery"))
 	_build_help()
 	_refresh()
 
@@ -51,8 +54,21 @@ func _button(text: String, at: Vector2, size: Vector2) -> Button:
 	button.size = size
 	button.focus_mode = Control.FOCUS_NONE  # keys are handled below
 	button.add_theme_font_size_override("font_size", 34)
+	_round(button)
 	add_child(button)
 	return button
+
+
+# Pill-shaped buttons.
+func _round(button: Button) -> void:
+	var colors := {"normal": Color("34306b"), "hover": Color("453f8c"),
+			"pressed": Color("5a52b0"), "disabled": Color("24233d")}
+	for state in colors:
+		var box := StyleBoxFlat.new()
+		box.bg_color = colors[state]
+		box.set_corner_radius_all(int(button.size.y / 2.0))
+		box.anti_aliasing = true
+		button.add_theme_stylebox_override(state, box)
 
 
 func _build_help() -> void:
@@ -60,7 +76,8 @@ func _build_help() -> void:
 	help.position = Vector2(90, 60)
 	help.size = Vector2(1100, 600)
 	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.1, 0.1, 0.12, 0.98)
+	back.bg_color = Color(0.09, 0.08, 0.18, 0.98)
+	back.set_corner_radius_all(32)
 	help.add_theme_stylebox_override("panel", back)
 	var lines := [
 		"Solo: clear each area to scroll on. 3 lives, 100 points per enemy.",
@@ -102,6 +119,7 @@ func _build_help() -> void:
 		block.add_theme_font_size_override("font_size", 22)
 		var fill := StyleBoxFlat.new()
 		fill.bg_color = part[2]
+		fill.set_corner_radius_all(16)
 		block.add_theme_stylebox_override("normal", fill)
 		help.add_child(block)
 		x += part[1]
@@ -116,6 +134,7 @@ func _build_help() -> void:
 	close.size = Vector2(160, 70)
 	close.focus_mode = Control.FOCUS_NONE
 	close.pressed.connect(toggle_help)
+	_round(close)
 	help.add_child(close)
 	help.visible = false
 	add_child(help)

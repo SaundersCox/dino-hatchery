@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dino Hatchery</title>
+<style>
+@font-face { font-family: Fredoka; src: url(Fredoka.ttf); font-display: swap; }
+html, body { margin: 0; padding: 0; background: #0b0d22; overflow: hidden; touch-action: none;
+  color: #fffae6; font-family: Fredoka, ui-rounded, system-ui, sans-serif; }
+#canvas { display: block; outline: none; }
+#loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 18px; background: radial-gradient(ellipse at 50% 60%, #2a1a52, #0b0d22 70%); }
+h1 { margin: 0; font-size: clamp(32px, 8vw, 64px); }
+progress { width: min(360px, 70vw); height: 14px; border: 0; border-radius: 9px; overflow: hidden; background: #2b2a48; }
+progress::-webkit-progress-bar { background: #2b2a48; }
+progress::-webkit-progress-value { background: #90ee90; }
+progress::-moz-progress-bar { background: #90ee90; }
+a { color: #add8e6; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas">This browser can't run the game.</canvas>
+<div id="loading">
+  <h1>Dino Hatchery</h1>
+  <progress id="bar" max="1"></progress>
+  <div id="status">Loading...</div>
+  <a href="https://github.com/SaundersCox/dino-hatchery" target="_blank" rel="noopener">View on GitHub</a>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+const engine = new Engine($GODOT_CONFIG);
+const bar = document.getElementById('bar');
+engine.startGame({
+  onProgress: (current, total) => { if (total > 0) bar.value = current / total; },
+}).then(() => document.getElementById('loading').remove())
+  .catch((error) => { document.getElementById('status').textContent = 'Could not load: ' + error.message; });
+</script>
+</body>
+</html>

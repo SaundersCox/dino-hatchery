@@ -85,6 +85,9 @@ Once GitHub Pages is on (Settings, Pages, Source: GitHub Actions), every push to
 
 ## Credits
 
+The font is [Fredoka](https://github.com/google/fonts/tree/main/ofl/fredoka), used under the SIL Open Font License (`fonts/OFL.txt`).
+
+
 Movement and shield timing is based on how Yoshi plays in Super Smash Bros. Melee, using [The Yoshi Guide](https://www.theyoshiguide.com/home) as a reference. Some values are tuned or simplified for this game.
 
 This is a fan-inspired, original project. It is not affiliated with or endorsed by Nintendo or The Yoshi Guide, and uses no art, sounds or code from their games or site.

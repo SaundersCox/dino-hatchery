@@ -42,6 +42,7 @@ var touch := DisplayServer.is_touchscreen_available()
 func _ready() -> void:
 	process_physics_priority = 10  # resolve hits after the dinos move
 	_setup_input()
+	add_child(Galaxy.new())
 	ui = CanvasLayer.new()  # text stays put when the camera scrolls
 	add_child(ui)
 	banner = _add_label(Vector2(0, 90), 36)
