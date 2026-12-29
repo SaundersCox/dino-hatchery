@@ -12,7 +12,7 @@ Open Godot, import `project.godot` and press F5.
 - **Co-op:** online play with an invite link, coming soon.
 - **1v1:** coming later.
 
-**Reflecting is your only weapon in solo.** The enemies fire lasers: a standing shot, or a short hop with two shots. Shield so the laser arrives on frame 1 or 2 and it flies back and defeats whoever fired it.
+**Reflecting is your only weapon in solo.** The enemies fire lasers: a standing shot, or a double: one from a short hop, then a standing one 39 frames later. Shield so the laser arrives on frame 1 or 2 and it flies back and defeats whoever fired it.
 
 A **parry** is different: a shot lands on a part of you the shield doesn't cover yet, such as your head, while you're still curling up and invincible, and you jump out by frame 6. From frame 3 a shot that hits your body is only blocked, and you can't jump.
 
@@ -24,6 +24,7 @@ A **parry** is different: a shot lands on a part of you the shield doesn't cover
 | Jump (again in the air) | Space or W | A |
 | Crouch, or fast fall while falling | S | Stick or D-pad down |
 | Shield / parry | Left Shift | Right bumper |
+| Parry button (shields, then jumps out for you) | E | Y |
 | Drop through a platform | Shield, then tap S | Shield, then down |
 | Toss egg (1v1 only) | F | X |
 | Restart / menu | R / Esc | Start / Back |
@@ -40,6 +41,7 @@ Timing follows Yoshi in Melee, in frames at 60 per second.
 - **Frames 3-6:** the shield covers your body. Only hits that miss it can be parried.
 - **Jump out on frames 2-6** to finish the parry. A blocked hit takes the jump away.
 - **After a parry:** you are invincible only until you jump. The attack you parried can't hit you again, but the next one can.
+- **Parry button:** one press shields and jumps out after frame 6. You only time the press.
 - **Frame 7 on:** you're in the egg. Getting out takes 16 frames.
 
 The shield's size is this game's own estimate.

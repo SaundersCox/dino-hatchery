@@ -15,6 +15,7 @@ const JUMP_HALF := Vector2(115, 62)  # half length, half width
 const JUMP_ANGLE := PI / 4.0
 const BUTTONS := [
 	# action, label, center, radius
+	["p1_parry", "PARRY", Vector2(880, 658), 58.0],
 	["p1_attack", "TOSS", Vector2(880, 658), 58.0],
 	["menu", "MENU", Vector2(1225, 50), 40.0],
 	["restart", "AGAIN", Vector2(1125, 50), 40.0],
@@ -43,6 +44,8 @@ func _ready() -> void:
 	for data in BUTTONS:
 		if data[0] == "p1_attack" and main.mode == main.Mode.SOLO:
 			continue  # no eggs in solo
+		if data[0] == "p1_parry" and main.mode != main.Mode.SOLO:
+			continue
 		var radius: float = data[3]
 		var button := TouchScreenButton.new()
 		button.action = data[0]

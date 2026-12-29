@@ -76,6 +76,7 @@ var attack_time := -1.0  # below 0 means not attacking
 var egg_to_throw := Vector2.ZERO  # velocity of an egg leaving this frame
 var egg_offset := Vector2.ZERO
 var can_toss := true
+var auto_jump := false  # the Parry button jumps out by itself
 var parried := false  # hit while curling up; jumping out completes the parry
 var attack_window := 0             # frames left to attack after a parry
 var fast_falling := false
@@ -208,7 +209,9 @@ func _shield(delta: float) -> bool:
 		drop -= 1
 	elif guard > 0:
 		guard += 1
-		if guard <= GUARD_ON_FRAMES and Input.is_action_just_pressed(prefix + "_jump"):
+		var jump_out := guard <= GUARD_ON_FRAMES and Input.is_action_just_pressed(prefix + "_jump")
+		# The Parry button waits out the whole window first.
+		if jump_out or (auto_jump and guard == GUARD_ON_FRAMES + 1):
 			guard = 0
 			if parried:
 				parried = false
@@ -225,7 +228,8 @@ func _shield(delta: float) -> bool:
 		elif guard > SHIELD_FULL_FRAME and not Input.is_action_pressed(prefix + "_shield"):
 			guard = 0
 			drop = DROP_FRAMES
-	elif is_on_floor() and attack_time < 0.0 and squat == 0 and Input.is_action_just_pressed(prefix + "_shield"):
+	elif is_on_floor() and attack_time < 0.0 and squat == 0 and (Input.is_action_just_pressed(prefix + "_shield") or Input.is_action_just_pressed(prefix + "_parry")):
+		auto_jump = Input.is_action_just_pressed(prefix + "_parry")
 		guard = 1
 		parried = false
 		buffer = 0.0

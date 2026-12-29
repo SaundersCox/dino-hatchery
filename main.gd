@@ -100,6 +100,8 @@ func _setup_input() -> void:
 	_bind("p2_right", [KEY_RIGHT], 1, JOY_BUTTON_DPAD_RIGHT, 1.0)
 	_bind("p2_jump", [KEY_UP], 1, JOY_BUTTON_A)
 	_bind("p2_attack", [KEY_L], 1, JOY_BUTTON_X)
+	_bind("p1_parry", [KEY_E], 0, JOY_BUTTON_Y)
+	_bind("p2_parry", [KEY_SEMICOLON], 1, JOY_BUTTON_Y)
 	_bind("p1_shield", [KEY_SHIFT], 0, JOY_BUTTON_RIGHT_SHOULDER)
 	_bind("p1_crouch", [KEY_S], 0, JOY_BUTTON_DPAD_DOWN, 1.0, JOY_AXIS_LEFT_Y)
 	_bind("p2_shield", [KEY_K], 1, JOY_BUTTON_RIGHT_SHOULDER)

@@ -7,11 +7,12 @@ extends Node2D
 const AREA := 1280.0
 const POINTS := 100
 const LASER_SPEED := 900.0
-# A short hop double laser: 5 frames of jumpsquat, 25 in the air, with the two
-# shots 16 frames apart.
+# A double laser: a shot from a short hop, then a standing shot. The gap is the
+# 39 frames a grounded Falco blaster takes in Melee.
+const SHOT_GAP := 39
 const SQUAT_FRAMES := 5
 const AIR_FRAMES := 25
-const HOP_SHOTS := [7, 23]
+const HOP_SHOT := 7
 const HOP_HEIGHT := 36.0
 const AIM_FRAMES := 23       # warning before a standing shot
 const HOP_CHANCE := 0.4
@@ -112,6 +113,10 @@ func step(delta: float) -> void:
 
 func _move_enemies(dino: Fighter) -> void:
 	for enemy in enemies:
+		if enemy.get("again", 0) > 0:
+			enemy.again -= 1
+			if enemy.again == 0:
+				_fire(enemy)
 		match enemy.state:
 			"wait":
 				enemy.dir = 1 if dino.position.x > enemy.x else -1
@@ -130,8 +135,9 @@ func _move_enemies(dino: Fighter) -> void:
 				if air > 0:
 					var t := air / float(AIR_FRAMES)
 					enemy.height = maxf(4.0 * HOP_HEIGHT * t * (1.0 - t), 0.0)
-					if air in HOP_SHOTS:
+					if air == HOP_SHOT:
 						_fire(enemy)
+						enemy.again = SHOT_GAP
 					if air >= AIR_FRAMES:
 						enemy.height = 0.0
 						_rest(enemy)
@@ -210,5 +216,5 @@ func _draw_enemy(enemy: Dictionary) -> void:
 	draw_rect(Rect2(top + Vector2(-13, -52), Vector2(26, 28)), body)
 	draw_circle(top + Vector2(0, -61), 12.0, body)
 	draw_rect(Rect2(top + Vector2(side * 2 - 6, -66), Vector2(12, 5)), Color("ff6b6b"))
-	var glow := Color("ff3b30") if enemy.state == "aim" and enemy.frame > 8 else Color("2b2b2b")
+	var glow := Color("ff3b30") if (enemy.state == "aim" and enemy.frame > 8) or enemy.get("again", 0) > 0 else Color("2b2b2b")
 	draw_line(top + Vector2(side * 6, -42), top + Vector2(side * 30, -40), glow, 6.0)
