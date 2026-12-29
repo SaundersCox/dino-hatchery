@@ -40,8 +40,7 @@ const SHIELD_MAX := 60.0
 const SHIELD_DRAIN := 0.28
 const SHIELD_REGEN := 0.07
 const FEET := 37.0        # from the dino's center down
-const SNAP_ABOVE := 14.0  # how close to a platform a flat dodge must be
-const SNAP_BELOW := 10.0
+const WAVELAND_WINDOW := 2  # frames after your feet rise past a platform
 const BODY_SIZE := Vector2(34, 70)  # for standing on platforms, not for hits
 
 # The dino, facing right: [center, radii, rotation]. These ovals are both the
@@ -77,6 +76,7 @@ var dodge_buffer := 0.0
 var helpless := false  # after an air dodge, until you land
 var land_lag := 0
 var sliding := false
+var recent_y := [0.0, 0.0, 0.0]  # height now, 1 and 2 frames ago
 var dj := 0     # frame of the double jump, 0 = not in one
 var squat := 0   # frames into the jumpsquat, 0 = not jumping
 var crouch := 0.0  # how far ducked, 0 to 1
@@ -117,6 +117,7 @@ func respawn() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	recent_y = [position.y, recent_y[0], recent_y[1]]
 	invulnerable = maxf(invulnerable - delta, 0.0)
 	buffer = maxf(buffer - delta, 0.0)
 	coyote = COYOTE_TIME if is_on_floor() else maxf(coyote - delta, 0.0)
@@ -264,22 +265,28 @@ func _start_air_dodge() -> void:
 	var aim := Vector2(
 		Input.get_axis(prefix + "_left", prefix + "_right"),
 		Input.get_axis(prefix + "_jump", prefix + "_crouch"))
+	# You may still be holding Jump from the double jump, so with Left or Right
+	# held it doesn't count as "up" then.
+	if dj > 0 and aim.x != 0.0:
+		aim.y = maxf(aim.y, 0.0)
 	dodge_velocity = aim.sign().normalized() * DODGE_SPEED
+	# A 0 degree waveland: flat, rising in a double jump, just past a platform.
+	var waveland := dj > 1 and velocity.y < 0.0 and aim.x != 0.0 and aim.y == 0.0
 	dodge = 1
 	dodge_buffer = 0.0
 	buffer = 0.0
 	dj = 0
 	attack_time = -1.0
+	if waveland and _snap_to_platform():
+		velocity.x = dodge_velocity.x  # carry the dodge's speed into the slide
+		_land_from_dodge()
+		return
 	_air_dodge()
 
 
 func _air_dodge() -> void:
 	velocity = dodge_velocity
 	dodge_velocity *= DODGE_DECAY
-	# A flat dodge level with a platform lands on it.
-	if velocity.y == 0.0 and _snap_to_platform():
-		_land_from_dodge()
-		return
 	dodge += 1
 	if dodge > DODGE_FRAMES:
 		dodge = 0
@@ -288,11 +295,12 @@ func _air_dodge() -> void:
 
 func _snap_to_platform() -> bool:
 	var feet := position.y + FEET
+	var feet_before: float = recent_y[WAVELAND_WINDOW] + FEET
 	var world = get_parent()
 	for index in world.one_ways:
 		var rect: Rect2 = world.platforms[index]
 		if position.x > rect.position.x and position.x < rect.end.x \
-				and feet > rect.position.y - SNAP_ABOVE and feet < rect.position.y + SNAP_BELOW:
+				and feet <= rect.position.y and feet_before > rect.position.y:
 			position.y = rect.position.y - FEET
 			velocity.y = 1.0  # settle onto it this frame
 			return true
