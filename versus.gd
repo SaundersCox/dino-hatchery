@@ -1,14 +1,14 @@
 class_name Versus
 extends Node2D
 
-# 1 v 1 on one stage: knock the other dino off three times. Eggs to toss appear
+# 1 v 1 on one stage: each egg that lands, or fall off the stage, costs a heart. Eggs to toss appear
 # on the stage now and then; touch one to pick it up.
 const START_EGGS := 2
-const MAX_EGGS := 3
 const SPAWN_FRAMES := 360   # a new egg every 6 seconds...
 const MAX_ON_STAGE := 2     # ...unless this many are already waiting
 const PICKUP := 14.0        # half the size of a waiting egg
 const NOTE_FRAMES := 45
+const MERCY := 1.0           # seconds safe after an egg lands
 
 var main
 var frame := 0
@@ -16,6 +16,7 @@ var seed := 0               # where eggs appear; the same for both players
 var ammo := [START_EGGS, START_EGGS]
 var pickups: Array[Dictionary] = []  # {platform, offset}
 var notes: Array[Dictionary] = []    # "+1 egg" above whoever picked one up
+var aim_spot := Vector2.INF  # where a finger is aiming; a mouse just hovers
 
 
 func ammo_of(who: int) -> int:
@@ -43,7 +44,7 @@ func advance(delta: float) -> void:
 	for pickup in pickups.duplicate():
 		var box := Rect2(spot(pickup) - Vector2(PICKUP, PICKUP), Vector2(PICKUP, PICKUP) * 2.0)
 		for i in main.fighters.size():
-			if ammo[i] < MAX_EGGS and main.fighters[i].is_hit_by(box):
+			if main.fighters[i].is_hit_by(box):
 				ammo[i] += 1
 				pickups.erase(pickup)
 				notes.append({"who": i, "born": frame})
@@ -58,6 +59,13 @@ func advance(delta: float) -> void:
 			main.game_over = true
 
 
+func hurt(dino: Fighter) -> void:
+	dino.stocks -= 1
+	dino.invulnerable = MERCY
+	if dino.stocks <= 0:
+		main.game_over = true
+
+
 func spot(pickup: Dictionary) -> Vector2:
 	var rect: Rect2 = main.platforms[pickup.platform]
 	return Vector2(rect.get_center().x + pickup.offset, rect.position.y - PICKUP)
@@ -66,8 +74,7 @@ func spot(pickup: Dictionary) -> Vector2:
 func present() -> void:
 	for i in 2:
 		var dino: Fighter = main.fighters[i]
-		var title: String = "CPU" if i == 1 and main.cpu else "P%d" % (i + 1)
-		main.hud[i].text = "%s  %d%%" % [title, dino.damage]
+		main.hud[i].text = "CPU" if i == 1 and main.cpu else "P%d" % (i + 1)
 		main.heart_tallies[i].show_value(maxi(dino.stocks, 0))
 		main.egg_counters[i].show_value(ammo[i])
 		main.hud[i].modulate = dino.color
@@ -126,3 +133,19 @@ func _draw() -> void:
 		var age: float = (frame - note.born) / float(NOTE_FRAMES)
 		draw_string(ThemeDB.fallback_font, main.fighters[note.who].position + Vector2(-32, -90.0 - 30.0 * age),
 				"+1 egg", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1.0, 0.95, 0.7, 1.0 - age * age))
+	_draw_arc_preview()
+
+
+# Dots along the path your egg would take, when you're ready to throw one.
+func _draw_arc_preview() -> void:
+	var who: int = main.session.player if main.session else 0
+	var dino: Fighter = main.fighters[who]
+	if main.game_over or ammo[who] <= 0 or dino.attack_time >= 0.0:
+		return
+	var at := aim_spot if main.touch else get_global_mouse_position()
+	if at == Vector2.INF:
+		return
+	var points := dino.arc_to(at)
+	for i in range(3, points.size(), 3):
+		draw_circle(points[i], 4.0, Color(1, 1, 1, 0.7 * (1.0 - i / float(points.size() + 10))))
+	draw_arc(points[points.size() - 1], 9.0, 0.0, TAU, 20, Color(1, 1, 1, 0.6), 2.0)

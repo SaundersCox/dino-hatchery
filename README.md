@@ -10,7 +10,7 @@ Open Godot, import `project.godot` and press F5.
 
 - **Solo:** side-scroll through the areas, reflecting lasers. A reflect scores 100, or 200 if you jump out of the shield; any other parry you jump out of scores 200; and each enemy defeated scores 100. Clearing an area adds 300 and 1 egg.
 - **Co-op:** the same level with a partner, sharing 3 lives. Press **START**, send the invite link, and the game begins when they open it. After a game over, either player can restart.
-- **1 v 1:** online by invite link like co-op, or **VS COMPUTER** (it walks, jumps, grabs eggs and throws them, but doesn't shield). Knock the other dino off 3 times; the more damage they have, the farther they fly. You each start with 2 eggs, a new one appears on the stage every 6 seconds, and you can carry 3. One of three stages is picked at random, and its platforms hold still.
+- **1 v 1:** online by invite link like co-op, or **VS COMPUTER** (it walks, jumps, grabs eggs and throws them, but doesn't shield). You each have 3 hearts, and lose one when an egg hits you or you fall off. You each start with 2 eggs, a new one appears on the stage every 6 seconds, and you can carry as many as you collect. Dots show where your egg will fly: they follow the mouse, or on a phone hold your finger on the level and let go to throw. One of three stages is picked at random, and its platforms hold still.
 
 ### Eggs and bosses
 
@@ -71,13 +71,13 @@ Landing from a dodge costs 10 frames, and then you can act while still sliding.
 
 Click or tap where you want the egg. It leaves your hand 18 frames into a 54-frame throw, flies in an arc and breaks on whatever it hits. You're rooted on the ground until the throw ends: the dino squints, sweats, puffs and glows red until you can act again.
 
-In 1 v 1 an egg damages and launches the other dino. Eggs follow the same rules as lasers: reflected on frames 1-2 of the shield.
+In 1 v 1 an egg knocks the other dino back and takes a heart. Eggs follow the same rules as lasers: reflected on frames 1-2 of the shield.
 
 ## Double jump
 
 Press Jump again in the air. Like Yoshi's, it follows a set path for 70 frames: a brief dip, a floating rise until frame 54, then a fall.
 
-- **Armor:** while in it (white rim), you take damage but ignore knockback until your opponent has hit you a few times. Stronger hits push you only by the amount over the armor.
+- **Armor:** while in it (white rim), a hit does nothing to you: no knockback, and no heart lost in 1 v 1.
 - **Cancel:** toss during it to cut the rise short. This also drops the armor.
 
 ## Phones

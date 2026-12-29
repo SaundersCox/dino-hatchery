@@ -55,8 +55,8 @@ func _physics_process(_delta: float) -> void:
 	var higher := goal.y < me.position.y - 60.0 and absf(goal.x - me.position.x) < 200.0
 	var held := me.buttons & Fighter.BUTTONS.jump != 0
 	if me.grounded or me.squat > 0:
-		# Press, then keep holding for a full hop.
-		if higher or me.squat > 0:
+		# Press afresh, then keep holding for a full hop.
+		if me.squat > 0 or (higher and not held):
 			bits |= Fighter.BUTTONS.jump
 	elif me.velocity.y < 0.0 and held:
 		bits |= Fighter.BUTTONS.jump

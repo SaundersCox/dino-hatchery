@@ -345,7 +345,6 @@ func _move_lasers(delta: float) -> void:
 					gone = true
 					if result == "hit" or result == "armor":
 						lives -= 1
-						dino.damage = 0.0  # lives count here, so knockback stays small
 						dino.invulnerable = 1.5
 		if gone:
 			lasers.erase(laser)

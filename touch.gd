@@ -25,6 +25,7 @@ var jump_finger := -1
 var finger := -1     # the finger that started on Shield
 var jumped := false  # it has slid up to Jump
 var pad_finger := -1
+var aim_finger := -1  # 1 v 1: hold on the level to see the arc, let go to toss
 
 
 func _ready() -> void:
@@ -53,6 +54,12 @@ func _ready() -> void:
 		_add_circle(data[1], data[2], radius)
 	_add_pad()
 	_add_circle("SHIELD", SHIELD_AT, SHIELD_RADIUS)
+
+
+func _show_aim(screen: Vector2) -> void:
+	if main.rules is Versus:
+		main.rules.aim_spot = Vector2.INF if screen == Vector2.INF \
+				else main.get_canvas_transform().affine_inverse() * screen
 
 
 func _add_circle(text: String, center: Vector2, radius: float) -> Label:
@@ -156,6 +163,9 @@ func _forget(index: int) -> void:
 		Input.action_release("p1_jump")
 	if index == pad_finger:
 		_release_pad()
+	if index == aim_finger:
+		aim_finger = -1
+		_show_aim(Vector2.INF)
 
 
 # Shield is handled by hand so one thumb can hold it and then slide into Jump.
@@ -181,7 +191,15 @@ func _input(event: InputEvent) -> void:
 		elif event.pressed and not _on_button(event.position) \
 				and event.position.distance_to(PAD_AT) > PAD_RADIUS + 30.0 \
 				and event.position.distance_to(SHIELD_AT) > SHIELD_RADIUS and not _on_jump(event.position):
-			main.aim(event.position)  # a tap on the level tosses an egg there
+			if main.mode == main.Mode.VERSUS:
+				aim_finger = event.index
+				_show_aim(event.position)
+			else:
+				main.aim(event.position)  # a tap on the level tosses an egg there
+		elif not event.pressed and event.index == aim_finger:
+			aim_finger = -1
+			_show_aim(Vector2.INF)
+			main.aim(event.position)
 		elif not event.pressed and event.index == jump_finger:
 			jump_finger = -1
 			Input.action_release("p1_jump")
@@ -190,6 +208,8 @@ func _input(event: InputEvent) -> void:
 			Input.action_release("p1_shield")
 			if jumped:
 				Input.action_release("p1_jump")
+	elif event is InputEventScreenDrag and event.index == aim_finger:
+		_show_aim(event.position)
 	elif event is InputEventScreenDrag and event.index == finger and not jumped:
 		if _on_jump(event.position):
 			jumped = true

@@ -78,6 +78,8 @@ func _hit_dinos(egg: Dictionary) -> void:
 		if result == "miss":
 			continue
 		egg.done.append(i)  # one egg only hits each dino once
+		if result == "hit":
+			main.rules.hurt(dino)
 		if egg.burst > 0:
 			continue
 		if result == "reflect":

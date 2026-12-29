@@ -31,6 +31,8 @@ const DJ_RISE_FRAME := 9   # holds, then dips slightly, before this
 const DJ_PEAK_FRAME := 54
 const DJ_SPEED := 420.0    # upward speed as the rise starts
 const DJ_DIP_SPEED := 60.0
+const KNOCKBACK := 400.0
+const HITSTUN := 0.14
 const ARMOR := 600.0       # knockback absorbed, in this game's units
 # Air dodge (Shield in the air). Landing from one is a waveland or wavedash.
 const DODGE_SPEED := 900.0
@@ -89,7 +91,7 @@ const STATE := ["position", "velocity", "facing", "jumps_left", "coyote", "buffe
 		"egg_to_throw", "egg_offset", "auto_jump", "parried", "reflected", "attack_window", "fast_falling",
 		"charge", "hitstun", "invulnerable", "guard", "drop", "dodge", "dodge_velocity",
 		"dodge_buffer", "helpless", "land_lag", "sliding", "recent_y", "waveland_open",
-		"parry_flash", "dj", "squat", "crouch", "shield_health", "damage", "buttons", "last_buttons", "aim_at", "grounded", "stocks", "stride", "dazed"]
+		"parry_flash", "dj", "squat", "crouch", "shield_health", "buttons", "last_buttons", "aim_at", "grounded", "stocks", "stride", "dazed"]
 
 var parry_done := false  # a parry just completed; the level scores it and clears this
 var upgrade_done := false  # the same, for jumping out after a reflect
@@ -105,7 +107,6 @@ var prefix := "p1"
 var color := Color.WHITE
 var spawn := Vector2.ZERO
 var stocks := 3
-var damage := 0.0
 var facing := 1
 var jumps_left := 1
 var coyote := 0.0
@@ -196,7 +197,6 @@ func respawn() -> void:
 	grounded = false
 	stride = 0.0
 	dazed = false
-	damage = 0.0
 	attack_time = -1.0
 	attack_window = 0
 	fast_falling = false
@@ -602,11 +602,31 @@ func _release_egg() -> void:
 	egg_offset = Vector2(facing * 24.0, -24.0)
 	var throw := SHORT_THROW.lerp(LONG_THROW, clampf(charge / MAX_CHARGE, 0.0, 1.0))
 	egg_to_throw = Vector2(throw.x * facing, throw.y)
-	if aim_at != Vector2.INF:  # an arc through the spot, taking longer the farther it is
-		var gap := aim_at - (position + egg_offset)
-		var time := clampf(gap.length() / 700.0, 0.3, 0.85)
-		egg_to_throw = Vector2(gap.x / time, gap.y / time - 0.5 * Eggs.GRAVITY * time) \
-				.limit_length(MAX_THROW_SPEED)
+	if aim_at != Vector2.INF:
+		egg_to_throw = throw_at(position + egg_offset, aim_at)
+
+
+# An arc through the spot, taking longer the farther it is.
+static func throw_at(from: Vector2, spot: Vector2) -> Vector2:
+	var gap := spot - from
+	var time := clampf(gap.length() / 700.0, 0.3, 0.85)
+	return Vector2(gap.x / time, gap.y / time - 0.5 * Eggs.GRAVITY * time).limit_length(MAX_THROW_SPEED)
+
+
+# Where an egg tossed at "spot" from here would fly, for the aiming dots.
+func arc_to(spot: Vector2) -> PackedVector2Array:
+	var world = get_parent()
+	var side := 1 if spot.x >= position.x else -1
+	var egg := {"pos": position + Vector2(side * 24.0, -24.0), "burst": 0}
+	egg.vel = throw_at(egg.pos, spot)
+	var points := PackedVector2Array([egg.pos])
+	for i in Eggs.LIFE_FRAMES:
+		egg.vel.y += Eggs.GRAVITY / 60.0
+		egg.pos += egg.vel / 60.0
+		points.append(egg.pos)
+		if world.eggs._touches_stage(egg):
+			break
+	return points
 
 
 # Crouching and jumpsquat squash the dino, hurtbox included.
@@ -650,14 +670,12 @@ func _box_touches(box: Rect2, oval: Array) -> bool:
 	return not Geometry2D.intersect_polygons(corners, _oval_points(oval)).is_empty()
 
 
-# The more damage you have taken, the farther you fly.
 func take_hit(direction: int) -> String:
 	dazed = false
-	damage += 9.0
-	var force := 320.0 + damage * 9.0
-	var stun := 0.12 + damage * 0.002
+	var force := KNOCKBACK
+	var stun := HITSTUN
 	if dj > 0:
-		# Armor: you still take the damage, but only feel knockback above ARMOR.
+		# Armor: only knockback above ARMOR is felt.
 		if force <= ARMOR:
 			return "armor"
 		stun *= (force - ARMOR) / force

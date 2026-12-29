@@ -206,7 +206,7 @@ func _build_modes() -> Control:
 		["Mode", "Players", "How it works"],
 		["Solo", "1", "Clear each area to scroll on. 3 lives, a boss every 3rd area."],
 		["Co-op", "2 online", "The same level with shared lives and eggs. START gives an invite link."],
-		["1 v 1", "1 or 2", "Knock the other off 3 times. Play online or vs the computer."],
+		["1 v 1", "1 or 2", "Eggs and falls cost a heart. Play online or vs the computer."],
 	]
 	for i in modes.size():
 		var y := 66.0 + i * 52.0
@@ -344,7 +344,7 @@ func _refresh() -> void:
 	info.text = [
 		"Side-scroller: reflect the lasers to defeat the enemies.",
 		"Play the side-scroller together: START gives you an invite link.",
-		"Knock the other dino off 3 times. Grab eggs, then click or tap to toss.",
+		"Land an egg or knock them off to take a heart. Click or tap to toss.",
 	][main.mode]
 	preview.color = main.COLORS[main.picks[0]]
 	var versus: bool = main.mode == main.Mode.VERSUS
