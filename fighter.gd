@@ -75,6 +75,7 @@ var egg_offset := Vector2.ZERO
 var can_toss := true
 var attack_window := 0             # frames left to attack after a parry
 var fast_falling := false
+var dropping_from: Array = []  # platforms being fallen through: [body, rect index]
 var charge := 0.0                 # seconds the throw has been held
 var aim_at := Vector2.INF         # set for a computer-thrown egg
 var hitstun := 0.0
@@ -114,6 +115,7 @@ func respawn() -> void:
 	attack_time = -1.0
 	attack_window = 0
 	fast_falling = false
+	_end_drop()
 	egg_to_throw = Vector2.ZERO
 	hitstun = 0.0
 	buffer = 0.0
@@ -171,6 +173,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y = FAST_FALL
 
 	move_and_slide()
+	# Solid again once the dino's head is below the platform.
+	if not dropping_from.is_empty() and position.y - 33.0 > get_parent().platforms[dropping_from[0][1]].end.y:
+		_end_drop()
 	if is_on_floor() and dj > 1:
 		dj = 0
 	if is_on_floor():
@@ -238,6 +243,8 @@ func _control(delta: float) -> void:
 	if _shield(delta):
 		crouch = 0.0  # the shield pops you up to full height
 		return
+	if _wants_drop() and _drop_through():
+		return
 	if is_on_floor() and squat == 0 and attack_time < 0.0 and Input.is_action_pressed(prefix + "_crouch"):
 		crouch = minf(crouch + 1.0 / SQUAT_FRAMES, 1.0)
 	elif attack_time >= 0.0 or not is_on_floor() or squat > 0:
@@ -289,6 +296,36 @@ func _control(delta: float) -> void:
 		aim_at = Vector2.INF
 		charge = 0.0
 		dj = 0  # double jump cancel: keep the current speed, then fall
+
+
+# Crouch and Drop together fall through a raised platform.
+func _wants_drop() -> bool:
+	var crouching := Input.is_action_pressed(prefix + "_crouch")
+	var dropping := Input.is_action_pressed(prefix + "_drop")
+	var pressed := Input.is_action_just_pressed(prefix + "_crouch") or Input.is_action_just_pressed(prefix + "_drop")
+	return crouching and dropping and pressed and is_on_floor() and squat == 0 and attack_time < 0.0
+
+
+func _drop_through() -> bool:
+	var world = get_parent()
+	for index in world.one_ways:
+		var rect: Rect2 = world.platforms[index]
+		if position.x + 17.0 > rect.position.x and position.x - 17.0 < rect.end.x \
+				and absf(position.y + FEET - rect.position.y) < 6.0:
+			add_collision_exception_with(world.bodies[index])
+			dropping_from.append([world.bodies[index], index])
+	if dropping_from.is_empty():
+		return false  # the main floor is solid
+	velocity.y = 150.0
+	coyote = 0.0
+	crouch = 0.0
+	return true
+
+
+func _end_drop() -> void:
+	for entry in dropping_from:
+		remove_collision_exception_with(entry[0])
+	dropping_from.clear()
 
 
 func _start_jump() -> void:

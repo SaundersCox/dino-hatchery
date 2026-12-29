@@ -21,7 +21,8 @@ Open Godot, import `project.godot` and press F5.
 | Run | A / D | Stick or D-pad |
 | Jump (again in the air) | W | A |
 | Crouch, or fast fall while falling | S | Stick or D-pad down |
-| Shield / parry | G | Right bumper |
+| Shield / parry | Space | Right bumper |
+| Drop through a platform | S + Shift | D-pad down + left bumper |
 | Toss egg (1v1 only) | F | X |
 | Restart / menu | R / Esc | Start / Back |
 

@@ -83,7 +83,8 @@ func _build_help() -> void:
 		])
 	else:
 		lines.append_array([
-			"A / D run    W jump    S crouch, fast fall    G shield",
+			"A / D run    W jump    S crouch, fast fall    Space shield",
+			"S + Shift: drop through a platform",
 			"R restart    Esc menu    1 2 mode    H help    Enter start",
 		])
 	# A timeline from Shield to Jump.

@@ -28,6 +28,7 @@ var movers: Array = []  # [body, rect index, base y, direction]
 var clock := 0.0
 var fighters: Array[Fighter] = []
 var platforms: Array[Rect2] = []
+var bodies: Array[AnimatableBody2D] = []  # same order as platforms
 var hud: Array[Label] = []
 var banner: Label
 var game_over := false
@@ -98,10 +99,12 @@ func _setup_input() -> void:
 	_bind("p2_right", [KEY_RIGHT], 1, JOY_BUTTON_DPAD_RIGHT, 1.0)
 	_bind("p2_jump", [KEY_UP], 1, JOY_BUTTON_A)
 	_bind("p2_attack", [KEY_L], 1, JOY_BUTTON_X)
-	_bind("p1_shield", [KEY_G], 0, JOY_BUTTON_RIGHT_SHOULDER)
+	_bind("p1_shield", [KEY_SPACE], 0, JOY_BUTTON_RIGHT_SHOULDER)
 	_bind("p1_crouch", [KEY_S], 0, JOY_BUTTON_DPAD_DOWN, 1.0, JOY_AXIS_LEFT_Y)
 	_bind("p2_shield", [KEY_K], 1, JOY_BUTTON_RIGHT_SHOULDER)
 	_bind("p2_crouch", [KEY_DOWN], 1, JOY_BUTTON_DPAD_DOWN, 1.0, JOY_AXIS_LEFT_Y)
+	_bind("p1_drop", [KEY_SHIFT], 0, JOY_BUTTON_LEFT_SHOULDER)
+	_bind("p2_drop", [KEY_SLASH], 1, JOY_BUTTON_LEFT_SHOULDER)
 	_bind("restart", [KEY_R], -1, JOY_BUTTON_START)
 	_bind("menu", [KEY_ESCAPE], -1, JOY_BUTTON_BACK)
 
@@ -138,6 +141,7 @@ func _add_platform(rect: Rect2, one_way: bool, swing := 0.0, direction := 0.0) -
 	body.add_child(shape)
 	add_child(body)
 	platforms.append(rect)
+	bodies.append(body)
 	if one_way:
 		one_ways.append(platforms.size() - 1)
 	if swing > 0.0:
