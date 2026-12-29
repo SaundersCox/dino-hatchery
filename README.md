@@ -32,6 +32,16 @@ Timing follows Melee Yoshi as described by [The Yoshi Guide](https://www.theyosh
 
 This simplifies Melee, where Yoshi's powershield and shield bubbles can also be hit during frames 3-6 and stop the jump.
 
+### Indicators
+
+| What you see | Meaning |
+|---|---|
+| Cyan ring | Frames 1-2: parries attacks and reflects projectiles |
+| Gold ring | Frames 3-6: parries attacks |
+| "PARRY!" | The parry worked |
+| White ring closing in | A 0 degree waveland window is coming |
+| Thick green ring | Press Shield with Left or Right now |
+
 ## Jumping
 
 Jumps from the ground have a 5-frame jumpsquat, which ducks the hurtbox low. Let go of Jump during it for a short hop. 

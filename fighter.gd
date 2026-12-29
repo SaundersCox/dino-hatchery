@@ -77,6 +77,8 @@ var helpless := false  # after an air dodge, until you land
 var land_lag := 0
 var sliding := false
 var recent_y := [0.0, 0.0, 0.0]  # height now, 1 and 2 frames ago
+var waveland_in := -1     # frames until the waveland window, 0 = open now
+var parry_flash := 0      # frames left to show "PARRY!"
 var dj := 0     # frame of the double jump, 0 = not in one
 var squat := 0   # frames into the jumpsquat, 0 = not jumping
 var crouch := 0.0  # how far ducked, 0 to 1
@@ -114,6 +116,8 @@ func respawn() -> void:
 	helpless = false
 	land_lag = 0
 	sliding = false
+	waveland_in = -1
+	parry_flash = 0
 
 
 func _physics_process(delta: float) -> void:
@@ -154,6 +158,8 @@ func _physics_process(delta: float) -> void:
 		_land_from_dodge()
 	if not is_on_floor() or absf(velocity.x) < 1.0:
 		sliding = false
+	waveland_in = _frames_to_waveland()
+	parry_flash = maxi(parry_flash - 1, 0)
 	queue_redraw()
 
 
@@ -191,6 +197,7 @@ func receive_hit(direction: int, projectile := false) -> String:
 		return "miss"
 	# Invincible while curling up. Projectiles only bounce back on the first frames.
 	if guard > 0 and guard <= (REFLECT_FRAMES if projectile else GUARD_ON_FRAMES):
+		parry_flash = 30
 		return "parry"
 	if guard > 0:
 		shield_health = maxf(shield_health - 9.0, 0.01)
@@ -293,18 +300,47 @@ func _air_dodge() -> void:
 		helpless = true
 
 
+# Raised platforms the dino is currently over.
+func _platforms_here() -> Array:
+	var world = get_parent()
+	var here := []
+	for index in world.one_ways:
+		var rect: Rect2 = world.platforms[index]
+		if position.x > rect.position.x and position.x < rect.end.x:
+			here.append(rect)
+	return here
+
+
 func _snap_to_platform() -> bool:
 	var feet := position.y + FEET
 	var feet_before: float = recent_y[WAVELAND_WINDOW] + FEET
-	var world = get_parent()
-	for index in world.one_ways:
-		var rect: Rect2 = world.platforms[index]
-		if position.x > rect.position.x and position.x < rect.end.x \
-				and feet <= rect.position.y and feet_before > rect.position.y:
+	for rect in _platforms_here():
+		if feet <= rect.position.y and feet_before > rect.position.y:
 			position.y = rect.position.y - FEET
 			velocity.y = 1.0  # settle onto it this frame
 			return true
 	return false
+
+
+# For the indicator: looks ahead along the double jump's set path.
+func _frames_to_waveland() -> int:
+	if dj <= 1 or velocity.y >= 0.0 or dodge > 0 or helpless or hitstun > 0.0:
+		return -1
+	var feet := position.y + FEET
+	# What _snap_to_platform will compare against if Shield is pressed next frame.
+	var feet_before: float = recent_y[WAVELAND_WINDOW - 1] + FEET
+	for rect in _platforms_here():
+		var top: float = rect.position.y
+		if feet <= top:
+			if feet_before > top:
+				return 0
+			continue
+		var ahead := feet
+		for n in 20:
+			ahead += _dj_speed(dj + n) / Engine.physics_ticks_per_second
+			if ahead <= top:
+				return n + 1
+	return -1
 
 
 func _land_from_dodge() -> void:
@@ -325,13 +361,16 @@ func _double_jump() -> void:
 		facing = 1 if direction > 0.0 else -1
 
 
+func _dj_speed(step: int) -> float:
+	if step == 1:
+		return 0.0
+	if step < DJ_RISE_FRAME:
+		return DJ_DIP_SPEED
+	return -DJ_SPEED * (DJ_PEAK_FRAME - step) / float(DJ_PEAK_FRAME - DJ_RISE_FRAME)
+
+
 func _follow_double_jump() -> void:
-	if dj == 1:
-		velocity.y = 0.0
-	elif dj < DJ_RISE_FRAME:
-		velocity.y = DJ_DIP_SPEED
-	else:
-		velocity.y = -DJ_SPEED * (DJ_PEAK_FRAME - dj) / float(DJ_PEAK_FRAME - DJ_RISE_FRAME)
+	velocity.y = _dj_speed(dj)
 	dj = dj + 1 if dj < DJ_FRAMES else 0
 
 
@@ -416,6 +455,7 @@ func _draw() -> void:
 	draw_circle(Vector2(facing * 15.0, 36.0 - 68.0 * _height()), 3.5, Color(0, 0, 0, tint.a))
 	if guard > 0 or drop > 0:
 		_draw_egg()
+	_draw_indicators()
 	if attack_active():
 		var box := hitbox()
 		box.position -= position
@@ -434,3 +474,19 @@ func _draw_egg() -> void:
 	draw_colored_polygon(egg, Color(1.0, 0.98, 0.9, 1.0 if closed >= 1.0 else 0.6))
 	for spot in [Vector2(-14, -14), Vector2(15, 2), Vector2(-6, 20)]:
 		draw_circle(spot * size + Vector2(0, -2), 8.0 * size, color)
+
+
+func _draw_indicators() -> void:
+	var font := ThemeDB.fallback_font
+	# Parry: cyan while projectiles bounce back, gold for the rest of the window.
+	if guard > 0 and guard <= GUARD_ON_FRAMES:
+		var ring := Color.CYAN if guard <= REFLECT_FRAMES else Color.GOLD
+		draw_arc(Vector2(0, -2), 52.0, 0.0, TAU, 32, ring, 5.0)
+	if parry_flash > 0:
+		draw_string(font, Vector2(-34, -62), "PARRY!", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.GOLD)
+	# Waveland: the ring closes in, then turns solid green when you should press.
+	if waveland_in > 0 and waveland_in <= 12:
+		draw_arc(Vector2(0, -2), 48.0 + waveland_in * 4.0, 0.0, TAU, 32, Color(1, 1, 1, 0.7), 2.0)
+	elif waveland_in == 0:
+		draw_arc(Vector2(0, -2), 48.0, 0.0, TAU, 32, Color.GREEN, 7.0)
+		draw_rect(Rect2(-30, FEET, 60, 6), Color.GREEN)
