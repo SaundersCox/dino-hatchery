@@ -12,6 +12,13 @@ Open Godot, import `project.godot` and press F5.
 - **Co-op:** the same level with a partner, sharing 3 lives. Press **START**, send the invite link, and the game begins when they open it. After a game over, either player can restart.
 - **1v1:** not built yet.
 
+### Eggs and bosses
+
+- **Left click** (or tap the level on a phone) to toss an egg in an arc to that spot. As in Melee it takes 54 frames and leaves on frame 18, and you are stuck on the ground until it ends.
+- Eggs break on whatever they hit. A shield can reflect or parry one, like a laser.
+- You start with 2 eggs and get 1 more in each new area. An enemy defeated with an egg is worth 50.
+- Every third area is a boss with 5 health (a placeholder for now). Each egg or reflected laser takes 1.
+
 ### How online play works
 
 The two browsers connect directly to each other (WebRTC). A small server (the Planatee backend, `/api/game/rooms`) passes the connection details between them under a room code. If they can't connect directly within a few seconds, that server relays the game instead (`/api/game/relay`), which adds some delay. Each side runs the whole game, guesses the partner's buttons and rewinds when a guess was wrong (rollback, `rollback.gd`). Your own presses take effect one frame later. The swinging platforms hold still in co-op.

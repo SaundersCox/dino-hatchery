@@ -136,7 +136,7 @@ func _build_help() -> void:
 	else:
 		lines.append_array([
 			"A / D run    Space jump    S crouch, fast fall    Left Shift shield",
-			"E: parry button, shields and jumps out for you.",
+			"E: parry button, shields and jumps out for you.    Left click: toss an egg.",
 			"Drop through a platform: shield first, then tap S.",
 			"R restart    Esc menu    1 2 mode    H help    Enter start",
 		])

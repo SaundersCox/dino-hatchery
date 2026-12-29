@@ -27,6 +27,9 @@ var silence := 0
 var rewinds := 0
 var mismatches := 0
 var lost := false
+# An input is the buttons in the low byte, then perhaps an aimed egg.
+const AIMED := 1 << 8
+const AIM_Y_OFFSET := 4096
 
 
 func _ready() -> void:
@@ -70,13 +73,18 @@ func _buttons_now() -> int:
 			bits |= Fighter.BUTTONS[button]
 	if Input.is_action_pressed("restart"):
 		bits |= Fighter.AGAIN_BIT
+	if main.pending_aim != Vector2.INF:
+		var x := clampi(int(main.pending_aim.x), 0, 0xFFFFFF)
+		var y := clampi(int(main.pending_aim.y) + AIM_Y_OFFSET, 0, 0xFFFF)
+		bits |= AIMED | (x << 9) | (y << 33)
+		main.pending_aim = Vector2.INF
 	return bits
 
 
 func _guess(at: int) -> int:
 	if theirs.has(at):
 		return theirs[at]
-	return theirs.get(confirmed, 0)
+	return theirs.get(confirmed, 0) & 0xFF  # held buttons carry on; a toss does not
 
 
 func _advance() -> void:
@@ -89,7 +97,10 @@ func _advance() -> void:
 	for i in 2:
 		var dino: Fighter = main.fighters[i]
 		dino.last_buttons = dino.buttons
-		dino.buttons = pressed[i]
+		dino.buttons = pressed[i] & 0xFF
+		dino.toss_at = Vector2.INF
+		if pressed[i] & AIMED:
+			dino.toss_at = Vector2((pressed[i] >> 9) & 0xFFFFFF, ((pressed[i] >> 33) & 0xFFFF) - AIM_Y_OFFSET)
 		again = again or dino.buttons & ~dino.last_buttons & Fighter.AGAIN_BIT != 0
 	if main.game_over:
 		if again:
@@ -145,7 +156,7 @@ func _receive() -> int:
 func _send() -> void:
 	var newest := frame + DELAY - 1
 	var first := maxi(newest - RESEND + 1, 0)
-	var inputs := PackedByteArray()
+	var inputs := PackedInt64Array()
 	for at in range(first, newest + 1):
 		inputs.append(mine.get(at, 0))
 	net.send({"frame": frame, "first": first, "inputs": inputs})

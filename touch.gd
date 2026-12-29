@@ -90,6 +90,13 @@ func _on_jump(at: Vector2) -> bool:
 	return local.length() <= 1.0 and at.distance_to(SHIELD_AT) > SHIELD_RADIUS
 
 
+func _on_button(at: Vector2) -> bool:
+	for data in BUTTONS:
+		if at.distance_to(data[2]) <= data[3]:
+			return true
+	return false
+
+
 func _add_pad() -> void:
 	_add_shape(_arc(0.0, TAU), Color(1, 1, 1, 0.14))
 	var edge := asin(CROUCH_LINE / PAD_RADIUS)
@@ -185,6 +192,10 @@ func _input(event: InputEvent) -> void:
 		elif event.pressed and jump_finger < 0 and _on_jump(event.position):
 			jump_finger = event.index
 			Input.action_press("p1_jump")
+		elif event.pressed and not _on_button(event.position) \
+				and event.position.distance_to(PAD_AT) > PAD_RADIUS + 30.0 \
+				and event.position.distance_to(SHIELD_AT) > SHIELD_RADIUS and not _on_jump(event.position):
+			main.aim(event.position)  # a tap on the level tosses an egg there
 		elif not event.pressed and event.index == jump_finger:
 			jump_finger = -1
 			Input.action_release("p1_jump")

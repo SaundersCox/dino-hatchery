@@ -8,7 +8,12 @@ const AREA := 1280.0
 const POINTS := 100          # for each enemy defeated
 const REFLECT_POINTS := 100
 const PARRY_POINTS := 200    # for jumping out of a parry
+const EGG_POINTS := 50       # for an enemy defeated with an egg
 const POPUP_FRAMES := 45
+const START_EGGS := 2        # plus one for each new area
+const BOSS_EVERY := 3        # every third area
+const BOSS_HEALTH := 5
+const TURN_FRAMES := 30      # enemies face away until you arrive, then turn
 const LASER_SPEED := 900.0
 # The first area only has short hop lasers, high enough to duck under. After it,
 # doubles join in: a hop shot, then a standing shot. The gap starts long and
@@ -24,6 +29,7 @@ const HOP_CHANCE := 0.4
 
 var main
 var lives := 3
+var ammo := START_EGGS  # eggs left, shared in co-op
 var score := 0
 var area := 0
 var cleared := false
@@ -80,15 +86,25 @@ func _build_area(index: int) -> void:
 
 # One enemy on the floor and one on the right-hand platform. Platforms are added
 # four per area (the first area's floor, then three, then floor and three), so the
-# right-hand one has a fixed place in the list.
+# right-hand one has a fixed place in the list. Boss areas have just the boss.
 func _make_enemies(index: int) -> Array[Dictionary]:
 	var left := index * AREA
-	return [_enemy(left + 1150, -1, 90), _enemy(left + 900, 3 + 4 * index, 150)]
+	if is_boss_area(index):
+		var boss := _enemy(left + 1100, -1, 60, 10 * index)
+		boss.boss = true
+		boss.health = BOSS_HEALTH
+		return [boss]
+	return [_enemy(left + 1150, -1, 60, 10 * index), _enemy(left + 900, 3 + 4 * index, 120, 10 * index + 1)]
 
 
-func _enemy(x: float, platform: int, wait: int) -> Dictionary:
-	return {"x": x, "platform": platform, "height": 0.0, "dir": -1,
-			"state": "wait", "frame": 0, "wait": wait}
+func is_boss_area(index: int) -> bool:
+	return index % BOSS_EVERY == BOSS_EVERY - 1
+
+
+# Starts facing away from the way you come in.
+func _enemy(x: float, platform: int, wait: int, id := 0) -> Dictionary:
+	return {"x": x, "platform": platform, "height": 0.0, "dir": 1, "turn_to": 1,
+			"state": "turn", "frame": 0, "wait": wait, "id": id, "health": 1, "boss": false}
 
 
 func feet_of(enemy: Dictionary) -> float:
@@ -114,13 +130,14 @@ func advance(delta: float) -> void:
 	for dino in main.fighters:
 		if dino.parry_done:
 			dino.parry_done = false
-			_award(PARRY_POINTS, dino)
+			award(PARRY_POINTS, dino)
 		if dino.upgrade_done:
 			dino.upgrade_done = false
 			_upgrade(dino)
 	popups.assign(popups.filter(func(popup): return frame - popup.born < POPUP_FRAMES))
 	_move_enemies()
 	_move_lasers(delta)
+	main.eggs.step(delta)
 
 	var left := area * AREA
 	if enemies.is_empty() and not cleared:
@@ -141,6 +158,9 @@ func advance(delta: float) -> void:
 		area += 1
 		cleared = false
 		lasers.clear()
+		main.eggs.eggs.clear()
+		ammo += 1
+		main.clock = 0.0  # moving platforms start out level
 		enemies = waiting.duplicate()
 		waiting.clear()
 	if lives <= 0:
@@ -163,6 +183,9 @@ func present() -> void:
 
 func restart() -> void:
 	lives = 3
+	ammo = START_EGGS
+	main.eggs.eggs.clear()
+	main.clock = 0.0
 	score = 0
 	area = 0
 	cleared = false
@@ -180,7 +203,7 @@ func restart() -> void:
 
 
 func save_state() -> Dictionary:
-	return {"frame": frame, "lives": lives, "score": score, "area": area, "cleared": cleared,
+	return {"frame": frame, "lives": lives, "ammo": ammo, "eggs": main.eggs.eggs.duplicate(true), "score": score, "area": area, "cleared": cleared,
 			"enemies": enemies.duplicate(true), "waiting": waiting.duplicate(true),
 			"lasers": lasers.duplicate(true), "popups": popups.duplicate(true),
 			"camera": camera.position.x, "over": main.game_over}
@@ -190,6 +213,9 @@ func load_state(state: Dictionary) -> void:
 	_build_area(state.area + (1 if state.cleared else 0))
 	frame = state.frame
 	lives = state.lives
+	ammo = state.ammo
+	main.eggs.eggs.assign(state.eggs.duplicate(true))
+	main.eggs.queue_redraw()
 	score = state.score
 	area = state.area
 	cleared = state.cleared
@@ -222,6 +248,13 @@ func _move_enemies() -> void:
 			if enemy.again == 0:
 				_fire(enemy)
 		match enemy.state:
+			"turn":
+				if enemy.frame == 0:
+					enemy.turn_to = 1 if _nearest(enemy.x).position.x > enemy.x else -1
+				enemy.frame += 1
+				if enemy.frame >= TURN_FRAMES:
+					enemy.dir = enemy.turn_to
+					enemy.state = "wait"
 			"wait":
 				enemy.dir = 1 if _nearest(enemy.x).position.x > enemy.x else -1
 				enemy.wait -= 1
@@ -281,8 +314,7 @@ func _move_lasers(delta: float) -> void:
 		if laser.friendly:
 			for enemy in enemies.duplicate():
 				if not gone and box.intersects(body_of(enemy)):
-					enemies.erase(enemy)
-					score += POINTS
+					hurt(enemy, POINTS)
 					gone = true
 		else:
 			for dino in main.fighters:
@@ -292,7 +324,7 @@ func _move_lasers(delta: float) -> void:
 				if result == "reflect":
 					laser.dir *= -1  # a power shield sends it back
 					laser.friendly = true
-					_award(REFLECT_POINTS, dino)
+					award(REFLECT_POINTS, dino)
 				elif result != "miss":
 					gone = true
 					if result == "hit" or result == "armor":
@@ -303,7 +335,18 @@ func _move_lasers(delta: float) -> void:
 			lasers.erase(laser)
 
 
-func _award(points: int, dino: Fighter) -> void:
+# A reflected laser or an egg lands on an enemy. Points come when it falls.
+func hurt(enemy: Dictionary, points: int, thrower: Fighter = null) -> void:
+	enemy.health -= 1
+	if enemy.health > 0:
+		return
+	enemies.erase(enemy)
+	score += points
+	if thrower:
+		_pop(points, thrower)
+
+
+func award(points: int, dino: Fighter) -> void:
 	score += points
 	_pop(points, dino)
 
@@ -332,7 +375,7 @@ func _show_game_over() -> void:
 
 
 func _update_hud() -> void:
-	hud.text = "Lives: %d      Score: %d" % [maxi(lives, 0), score]
+	hud.text = "Lives: %d      Eggs: %d      Score: %d" % [maxi(lives, 0), ammo, score]
 
 
 func _draw() -> void:
@@ -346,17 +389,35 @@ func _draw() -> void:
 		draw_rect(rect, Color("8d99ae"))
 	for enemy in enemies + waiting:
 		_draw_enemy(enemy)
+	for enemy in enemies:
+		if enemy.boss:
+			var at := Vector2(camera.position.x - AREA / 2.0, 170)
+			draw_string(ThemeDB.fallback_font, at, "BOSS PLACEHOLDER", HORIZONTAL_ALIGNMENT_CENTER, AREA, 48,
+					Color("d2a8ff"))
+			draw_string(ThemeDB.fallback_font, at + Vector2(0, 40), "HP %d / %d" % [enemy.health, BOSS_HEALTH],
+					HORIZONTAL_ALIGNMENT_CENTER, AREA, 28, Color.WHITE)
 	for laser in lasers:
 		draw_rect(_laser_box(laser), Color.CYAN if laser.friendly else Color("ff3b30"))
 
 
-# A stand-in bad guy: dark body, red visor and a blaster.
+# A stand-in bad guy: dark body, red visor and a blaster. The boss, not designed
+# yet, is the same in purple.
 func _draw_enemy(enemy: Dictionary) -> void:
 	var feet := Vector2(enemy.x, feet_of(enemy))
 	var side: float = enemy.dir
+	var width := 1.0
+	if enemy.state == "turn" and enemy.turn_to != enemy.dir and enemy.frame > 0:
+		# Narrows to edge-on, then widens facing the other way, with a little hop.
+		var t: float = enemy.frame / float(TURN_FRAMES)
+		var swing := cos(PI * t)
+		side = enemy.dir if swing > 0.0 else enemy.turn_to
+		width = maxf(absf(swing), 0.2)
+		feet.y -= sin(PI * t) * 10.0
+	draw_set_transform(feet, 0.0, Vector2(width, 1.0))
+	feet = Vector2.ZERO
 	var crouch := 8.0 if enemy.state == "hop" and enemy.frame <= SQUAT_FRAMES else 0.0
 	var top := feet + Vector2(0, crouch)
-	var body := Color("5b5470")
+	var body := Color("8e44ad") if enemy.boss else Color("5b5470")
 	for leg in [-10.0, 3.0]:
 		draw_rect(Rect2(feet + Vector2(leg, -26 + crouch), Vector2(7, 26 - crouch)), body.darkened(0.3))
 	draw_rect(Rect2(top + Vector2(-13, -52), Vector2(26, 28)), body)
@@ -364,3 +425,4 @@ func _draw_enemy(enemy: Dictionary) -> void:
 	draw_rect(Rect2(top + Vector2(side * 2 - 6, -66), Vector2(12, 5)), Color("ff6b6b"))
 	var glow := Color("ff3b30") if (enemy.state == "aim" and enemy.frame > 8) or enemy.get("again", 0) > 0 else Color("2b2b2b")
 	draw_line(top + Vector2(side * 6, -42), top + Vector2(side * 30, -40), glow, 6.0)
+	draw_set_transform(Vector2.ZERO)

@@ -17,11 +17,16 @@ func _ready() -> void:
 
 
 func step(delta: float) -> void:
-	for thrower in main.fighters:
-		if thrower.egg_to_throw != Vector2.ZERO:
+	for i in main.fighters.size():
+		var thrower: Fighter = main.fighters[i]
+		if thrower.egg_to_throw == Vector2.ZERO:
+			continue
+		if not main.level or main.level.ammo > 0:
+			if main.level:
+				main.level.ammo -= 1
 			eggs.append({"pos": thrower.position + thrower.egg_offset, "vel": thrower.egg_to_throw,
-					"owner": thrower, "age": 0, "burst": 0, "done": []})
-			thrower.egg_to_throw = Vector2.ZERO
+					"owner": i, "age": 0, "burst": 0, "done": []})
+		thrower.egg_to_throw = Vector2.ZERO
 	for egg in eggs.duplicate():
 		if egg.burst > 0:
 			egg.burst += 1
@@ -34,9 +39,11 @@ func step(delta: float) -> void:
 			egg.pos += egg.vel * delta
 			if egg.age >= LIFE_FRAMES or _touches_stage(egg):
 				egg.burst = 1
-		_hit_dinos(egg)
 		if main.level:
+			_shield_eggs(egg)
 			_hit_enemies(egg)
+		else:
+			_hit_dinos(egg)
 	queue_redraw()
 
 
@@ -60,9 +67,9 @@ func _touches_stage(egg: Dictionary) -> bool:
 
 
 func _hit_dinos(egg: Dictionary) -> void:
-	for dino in main.fighters:
-		# No friendly fire in the level, and your own eggs never hurt you.
-		if main.level or dino == egg.owner or dino in egg.done or not dino.is_hit_by(_box(egg)):
+	for i in main.fighters.size():
+		var dino: Fighter = main.fighters[i]
+		if i == egg.owner or i in egg.done or not dino.is_hit_by(_box(egg)):
 			continue
 		var direction := 1 if dino.position.x >= egg.pos.x else -1
 		if egg.burst == 0 and egg.vel.x != 0.0:
@@ -70,24 +77,51 @@ func _hit_dinos(egg: Dictionary) -> void:
 		var result: String = dino.receive_hit(direction, _box(egg), egg.burst == 0)
 		if result == "miss":
 			continue
-		egg.done.append(dino)  # one egg only hits each dino once
+		egg.done.append(i)  # one egg only hits each dino once
 		if egg.burst > 0:
 			continue
 		if result == "reflect":
-			# Earliest frames: the egg flies back at whoever threw it.
-			egg.vel = Vector2(-egg.vel.x, -absf(egg.vel.y))
-			egg.owner = dino
-			egg.done = []
-			egg.age = 0
+			_send_back(egg, i)
 		else:
 			egg.burst = 1
 
 
+# In the level eggs never hurt a dino, but a shield meets them like a laser: it
+# can reflect, parry or block them. Your own only once it is well on its way.
+func _shield_eggs(egg: Dictionary) -> void:
+	if egg.burst > 0:
+		return
+	for i in main.fighters.size():
+		var dino: Fighter = main.fighters[i]
+		if dino.guard <= 0 or (i == egg.owner and egg.age <= 12) or not dino.is_hit_by(_box(egg)):
+			continue
+		var result: String = dino.receive_hit(1 if egg.vel.x >= 0.0 else -1, _box(egg), true)
+		if result == "reflect":
+			_send_back(egg, i)
+			main.level.award(main.level.REFLECT_POINTS, dino)
+		elif result != "miss":
+			egg.burst = 1
+		return
+
+
+# Flies back up and away from the dino that reflected it, which now owns it.
+func _send_back(egg: Dictionary, by: int) -> void:
+	var across: float = -egg.vel.x
+	if absf(across) < 250.0:
+		across = main.fighters[by].facing * 500.0
+	egg.vel = Vector2(across, -maxf(absf(egg.vel.y), 250.0))
+	egg.owner = by
+	egg.done = []
+	egg.age = 0
+
+
 func _hit_enemies(egg: Dictionary) -> void:
-	for ranger in main.level.rangers.duplicate():
-		if _box(egg).intersects(main.level.body_of(ranger)):
-			main.level.rangers.erase(ranger)
-			egg.burst = maxi(egg.burst, 1)
+	for enemy in main.level.enemies.duplicate():
+		if enemy.id in egg.done or not _box(egg).intersects(main.level.body_of(enemy)):
+			continue
+		egg.done.append(enemy.id)  # the egg and its burst hit once between them
+		main.level.hurt(enemy, main.level.EGG_POINTS, main.fighters[egg.owner])
+		egg.burst = maxi(egg.burst, 1)
 
 
 func _draw() -> void:
@@ -96,4 +130,4 @@ func _draw() -> void:
 			draw_circle(egg.pos, BURST_RADIUS, Color(1.0, 0.85, 0.4, 0.6 * (1.0 - egg.burst / 12.0)))
 		else:
 			draw_circle(egg.pos, EGG_RADIUS, Color(1.0, 0.98, 0.9))
-			draw_circle(egg.pos + Vector2(3, -2), 4.0, egg.owner.color)
+			draw_circle(egg.pos + Vector2(3, -2), 4.0, main.fighters[egg.owner].color)

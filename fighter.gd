@@ -13,6 +13,7 @@ const JUMP_BUFFER := 0.10
 const THROW_TIME := 18.0 / 60.0
 const ATTACK_TOTAL := 54.0 / 60.0
 const MAX_CHARGE := 0.6            # longest you can hold the egg past frame 18
+const MAX_THROW_SPEED := 1500.0  # aim farther than this and the egg falls short
 const SHORT_THROW := Vector2(260, -60)
 const LONG_THROW := Vector2(560, -620)
 # Melee Yoshi timing in frames (60 per second), from theyoshiguide.com.
@@ -86,11 +87,13 @@ const STATE := ["position", "velocity", "facing", "jumps_left", "coyote", "buffe
 		"egg_to_throw", "egg_offset", "auto_jump", "parried", "reflected", "attack_window", "fast_falling",
 		"charge", "hitstun", "invulnerable", "guard", "drop", "dodge", "dodge_velocity",
 		"dodge_buffer", "helpless", "land_lag", "sliding", "recent_y", "waveland_open",
-		"parry_flash", "dj", "squat", "crouch", "shield_health", "damage", "buttons", "last_buttons"]
+		"parry_flash", "dj", "squat", "crouch", "shield_health", "damage", "buttons", "last_buttons", "aim_at", "grounded"]
 
 var parry_done := false  # a parry just completed; the level scores it and clears this
 var upgrade_done := false  # the same, for jumping out after a reflect
 var reflected := false  # reflected during this shield
+var grounded := false  # standing on something after the last move; ours, so it can be rewound
+var toss_at := Vector2.INF  # a spot clicked or tapped this frame, to toss an egg at
 var online := false  # reads "buttons" instead of the keyboard
 var buttons := 0
 var last_buttons := 0
@@ -167,31 +170,26 @@ func save_state() -> Dictionary:
 	for key in STATE:
 		var value = get(key)
 		state[key] = value.duplicate() if value is Array else value
-	state.on_floor = is_on_floor()
 	state.dropping = dropping_from.map(func(entry): return entry[1])
 	return state
 
 
 func load_state(state: Dictionary) -> void:
 	_end_drop()
-	# Whether it is on the floor is remembered inside the physics body, so move it
-	# a hair at the saved spot to put that back.
-	position = state.position
-	velocity = Vector2(0, 10.0 if state.on_floor else -10.0)
-	move_and_slide()
-	for key in STATE:
-		var value = state[key]
-		set(key, value.duplicate() if value is Array else value)
 	var world = get_parent()
 	for index in state.dropping:
 		add_collision_exception_with(world.bodies[index])
 		dropping_from.append([world.bodies[index], index])
+	for key in STATE:
+		var value = state[key]
+		set(key, value.duplicate() if value is Array else value)
 	queue_redraw()
 
 
 func respawn() -> void:
 	position = spawn
 	velocity = Vector2.ZERO
+	grounded = false
 	damage = 0.0
 	attack_time = -1.0
 	attack_window = 0
@@ -222,12 +220,12 @@ func _physics_process(delta: float) -> void:
 	attack_window = maxi(attack_window - 1, 0)
 	invulnerable = maxf(invulnerable - delta, 0.0)
 	buffer = maxf(buffer - delta, 0.0)
-	coyote = COYOTE_TIME if is_on_floor() else maxf(coyote - delta, 0.0)
-	if is_on_floor():
+	coyote = COYOTE_TIME if grounded else maxf(coyote - delta, 0.0)
+	if grounded:
 		jumps_left = 1
 	velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL if hitstun <= 0.0 else 2000.0)
 
-	if tapped("shield") and (squat > 0 or not is_on_floor()):
+	if tapped("shield") and (squat > 0 or not grounded):
 		dodge_buffer = DODGE_BUFFER
 	if hitstun > 0.0:
 		dodge_buffer = 0.0
@@ -241,7 +239,7 @@ func _physics_process(delta: float) -> void:
 	elif helpless:
 		var drift := axis("left", "right")
 		velocity.x = move_toward(velocity.x, drift * SPEED * 0.6, AIR_ACCEL * 0.5 * delta)
-	elif dodge_buffer > 0.0 and squat == 0 and not is_on_floor():
+	elif dodge_buffer > 0.0 and squat == 0 and not grounded and attack_time < 0.0:
 		_start_air_dodge()
 	else:
 		_control(delta)
@@ -254,18 +252,22 @@ func _physics_process(delta: float) -> void:
 		velocity.y = FAST_FALL
 
 	move_and_slide()
+	grounded = is_on_floor()
+	if online:  # round away the tiny differences a rewind can leave
+		position = position.snapped(Vector2.ONE / 64.0)
 	# Solid again once the dino's head is below the platform.
 	if not dropping_from.is_empty() and position.y - 33.0 > get_parent().platforms[dropping_from[0][1]].end.y:
 		_end_drop()
-	if is_on_floor() and dj > 1:
+	if grounded and dj > 1:
 		dj = 0
-	if is_on_floor():
+	if grounded:
 		fast_falling = false
-	if is_on_floor() and (dodge > 0 or helpless):
+	if grounded and (dodge > 0 or helpless):
 		_land_from_dodge()
-	if not is_on_floor() or absf(velocity.x) < 1.0:
+	if not grounded or absf(velocity.x) < 1.0:
 		sliding = false
 	waveland_open = _can_waveland()
+	toss_at = Vector2.INF
 	parry_flash = maxi(parry_flash - 1, 0)
 	queue_redraw()
 
@@ -274,7 +276,7 @@ func _physics_process(delta: float) -> void:
 func _shield(delta: float) -> bool:
 	# Already shielding, then tap Down: fall through the platform. Holding Down
 	# first and then shielding is a crouch parry instead.
-	if guard > 0 and is_on_floor() and tapped("crouch") and _drop_through():
+	if guard > 0 and grounded and tapped("crouch") and _drop_through():
 		guard = 0
 		return true
 	if attack_window > 0 and tapped("attack"):
@@ -309,7 +311,7 @@ func _shield(delta: float) -> bool:
 		elif guard > SHIELD_FULL_FRAME and not held("shield"):
 			guard = 0
 			drop = DROP_FRAMES
-	elif is_on_floor() and attack_time < 0.0 and squat == 0 and (tapped("shield") or tapped("parry")):
+	elif grounded and attack_time < 0.0 and squat == 0 and (tapped("shield") or tapped("parry")):
 		auto_jump = tapped("parry")
 		guard = 1
 		parried = false
@@ -369,23 +371,27 @@ func _control(delta: float) -> void:
 	if _shield(delta):
 		crouch = 0.0  # the shield pops you up to full height
 		return
-	if is_on_floor() and squat == 0 and attack_time < 0.0 and held("crouch"):
+	if grounded and squat == 0 and attack_time < 0.0 and held("crouch"):
 		crouch = minf(crouch + 1.0 / SQUAT_FRAMES, 1.0)
-	elif attack_time >= 0.0 or not is_on_floor() or squat > 0:
+	elif attack_time >= 0.0 or not grounded or squat > 0:
 		crouch = 0.0
 	else:
 		crouch = maxf(crouch - 1.0 / STAND_FRAMES, 0.0)
 	var direction := axis("left", "right")
-	if crouch > 0:
+	# Tossing an egg roots you on the ground until the animation ends.
+	var tossing := attack_time >= 0.0
+	if crouch > 0 or (tossing and grounded):
 		direction = 0.0
-	var accel := ACCEL if is_on_floor() else AIR_ACCEL
+	var accel := ACCEL if grounded else AIR_ACCEL
 	if sliding and direction == 0.0:
 		accel = SLIDE_FRICTION  # a waveland keeps sliding
 	velocity.x = move_toward(velocity.x, direction * SPEED, accel * delta)
 	if direction != 0.0 and attack_time < 0.0:
 		facing = 1 if direction > 0.0 else -1
 
-	if tapped("jump"):
+	if tossing:
+		buffer = 0.0
+	elif tapped("jump"):
 		buffer = JUMP_BUFFER
 	if squat > 0:
 		buffer = 0.0
@@ -394,7 +400,7 @@ func _control(delta: float) -> void:
 			# Still holding jump: full hop. Already let go: short hop.
 			_jump(1.0 if held("jump") else SHORT_HOP)
 	elif buffer > 0.0:
-		if is_on_floor():
+		if grounded:
 			_start_jump()
 		elif coyote > 0.0:
 			_jump()
@@ -402,7 +408,14 @@ func _control(delta: float) -> void:
 			jumps_left -= 1
 			_double_jump()
 
-	if attack_time >= 0.0:
+	if _wants_to_toss():
+		facing = 1 if toss_at.x >= position.x else -1
+		aim_at = toss_at
+		attack_time = 0.0
+		charge = 0.0
+		buffer = 0.0
+		dj = 0  # double jump cancel
+	elif attack_time >= 0.0:
 		var before := attack_time
 		attack_time += delta
 		if before < THROW_TIME and attack_time >= THROW_TIME:
@@ -420,6 +433,13 @@ func _control(delta: float) -> void:
 		aim_at = Vector2.INF
 		charge = 0.0
 		dj = 0  # double jump cancel: keep the current speed, then fall
+
+
+# A click or tap in the level, with an egg to spare and nothing else going on.
+func _wants_to_toss() -> bool:
+	var level = get_parent().level
+	return toss_at != Vector2.INF and level != null and level.ammo > 0 \
+			and attack_time < 0.0 and squat == 0
 
 
 func _drop_through() -> bool:
@@ -536,7 +556,7 @@ func _land_from_dodge() -> void:
 
 # From the top of a jump onward. Not during the double jump's set path.
 func can_fast_fall() -> bool:
-	return not is_on_floor() and velocity.y >= 0.0 and dj == 0 and dodge == 0 \
+	return not grounded and velocity.y >= 0.0 and dj == 0 and dodge == 0 \
 			and hitstun <= 0.0 and not fast_falling
 
 
@@ -568,9 +588,11 @@ func _release_egg() -> void:
 	egg_offset = Vector2(facing * 24.0, -24.0)
 	var throw := SHORT_THROW.lerp(LONG_THROW, clampf(charge / MAX_CHARGE, 0.0, 1.0))
 	egg_to_throw = Vector2(throw.x * facing, throw.y)
-	if aim_at != Vector2.INF:  # arc that lands on the target in 0.8 seconds
+	if aim_at != Vector2.INF:  # an arc through the spot, taking longer the farther it is
 		var gap := aim_at - (position + egg_offset)
-		egg_to_throw = Vector2(gap.x / 0.8, gap.y / 0.8 - 0.5 * Eggs.GRAVITY * 0.8)
+		var time := clampf(gap.length() / 700.0, 0.3, 0.85)
+		egg_to_throw = Vector2(gap.x / time, gap.y / time - 0.5 * Eggs.GRAVITY * time) \
+				.limit_length(MAX_THROW_SPEED)
 
 
 # Crouching and jumpsquat squash the dino, hurtbox included.

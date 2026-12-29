@@ -13,9 +13,11 @@ const FLOOR_Y := 540.0
 const STAGES := [
 	{"name": "Low Nest", "side": 100.0, "middle": 200.0, "swing": 0.0},
 	{"name": "High Nest", "side": 200.0, "middle": 310.0, "swing": 0.0},
-	{"name": "Seesaw", "side": 150.0, "middle": 255.0, "swing": 60.0},
+	{"name": "Seesaw", "side": 150.0, "middle": 255.0, "swing": 24.0},
 ]
-const SWING_SECONDS := 5.0
+# A moving stage sways there and back once, then rests level.
+const SWAY_SECONDS := 4.0
+const REST_SECONDS := 7.0
 
 # Static, so the choices survive a rematch.
 static var mode := Mode.SOLO
@@ -26,6 +28,7 @@ static var fighting := false
 var one_ways: Array[int] = []  # platforms you can jump up through
 var movers: Array = []  # [body, rect index, base y, direction]
 var clock := 0.0
+var pending_aim := Vector2.INF  # where an egg was just aimed, by click or tap
 var fighters: Array[Fighter] = []
 var platforms: Array[Rect2] = []
 var bodies: Array[AnimatableBody2D] = []  # same order as platforms
@@ -76,6 +79,7 @@ func start_online() -> void:
 	level.seed = net.seed
 	for fighter in fighters:
 		fighter.online = true
+		fighter.floor_snap_length = 0.0  # so a rewound frame moves exactly as it first did
 		fighter.set_physics_process(false)
 	session = Rollback.new()
 	session.main = self
@@ -184,12 +188,30 @@ func _add_platform(rect: Rect2, one_way: bool, swing := 0.0, direction := 0.0) -
 
 func _move_platforms(delta: float) -> void:
 	clock += delta
+	var t := fmod(clock, SWAY_SECONDS + REST_SECONDS)
+	var sway := sin(TAU * t / SWAY_SECONDS) if t < SWAY_SECONDS else 0.0
 	for mover in movers:
 		var body: AnimatableBody2D = mover[0]
-		body.position.y = mover[2] + mover[3] * sin(TAU * clock / SWING_SECONDS)
+		# In the level only the area you are in moves; the others wait level.
+		var here := not level or int(body.position.x / Level.AREA) == level.area
+		body.position.y = mover[2] + (mover[3] * sway if here else 0.0)
 		platforms[mover[1]].position.y = body.position.y - platforms[mover[1]].size.y / 2.0
 	if not movers.is_empty():
 		queue_redraw()
+
+
+# A spot on the screen to toss an egg at.
+func aim(screen: Vector2) -> void:
+	if fighting and level and not game_over:
+		pending_aim = get_canvas_transform().affine_inverse() * screen
+
+
+# Left click. A touch also sends a pretend click, which TouchControls handles
+# itself so that thumbs on the buttons don't toss eggs.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+			and event.device != InputEvent.DEVICE_ID_EMULATION:
+		aim(event.position)
 
 
 func _add_fighter(prefix: String, color: Color, spawn: Vector2, facing: int) -> void:
@@ -228,6 +250,8 @@ func _physics_process(delta: float) -> void:
 	if game_over:
 		return
 	if level:
+		fighters[0].toss_at = pending_aim  # the dino acts on it next frame
+		pending_aim = Vector2.INF
 		level.step(delta)
 		return
 	_move_platforms(delta)
