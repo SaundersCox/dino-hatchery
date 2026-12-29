@@ -94,18 +94,16 @@ func start_fight() -> void:
 func _setup_input() -> void:
 	_bind("p1_left", [KEY_A], 0, JOY_BUTTON_DPAD_LEFT, -1.0)
 	_bind("p1_right", [KEY_D], 0, JOY_BUTTON_DPAD_RIGHT, 1.0)
-	_bind("p1_jump", [KEY_W], 0, JOY_BUTTON_A)
+	_bind("p1_jump", [KEY_SPACE, KEY_W], 0, JOY_BUTTON_A)
 	_bind("p1_attack", [KEY_F], 0, JOY_BUTTON_X)
 	_bind("p2_left", [KEY_LEFT], 1, JOY_BUTTON_DPAD_LEFT, -1.0)
 	_bind("p2_right", [KEY_RIGHT], 1, JOY_BUTTON_DPAD_RIGHT, 1.0)
 	_bind("p2_jump", [KEY_UP], 1, JOY_BUTTON_A)
 	_bind("p2_attack", [KEY_L], 1, JOY_BUTTON_X)
-	_bind("p1_shield", [KEY_SPACE], 0, JOY_BUTTON_RIGHT_SHOULDER)
+	_bind("p1_shield", [KEY_SHIFT], 0, JOY_BUTTON_RIGHT_SHOULDER)
 	_bind("p1_crouch", [KEY_S], 0, JOY_BUTTON_DPAD_DOWN, 1.0, JOY_AXIS_LEFT_Y)
 	_bind("p2_shield", [KEY_K], 1, JOY_BUTTON_RIGHT_SHOULDER)
 	_bind("p2_crouch", [KEY_DOWN], 1, JOY_BUTTON_DPAD_DOWN, 1.0, JOY_AXIS_LEFT_Y)
-	_bind("p1_drop", [KEY_SHIFT], 0, JOY_BUTTON_LEFT_SHOULDER)
-	_bind("p2_drop", [KEY_SLASH], 1, JOY_BUTTON_LEFT_SHOULDER)
 	_bind("restart", [KEY_R], -1, JOY_BUTTON_START)
 	_bind("menu", [KEY_ESCAPE], -1, JOY_BUTTON_BACK)
 
@@ -117,6 +115,8 @@ func _bind(action: String, keys: Array, device: int, button: JoyButton, stick :=
 	for key in keys:
 		var event := InputEventKey.new()
 		event.physical_keycode = key
+		if key == KEY_SHIFT:
+			event.location = KEY_LOCATION_LEFT
 		InputMap.action_add_event(action, event)
 	var pad := InputEventJoypadButton.new()
 	pad.device = device

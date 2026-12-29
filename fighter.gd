@@ -191,6 +191,11 @@ func _physics_process(delta: float) -> void:
 
 # Returns true while the shield has control of the dino.
 func _shield(delta: float) -> bool:
+	# Already shielding, then tap Down: fall through the platform. Holding Down
+	# first and then shielding is a crouch parry instead.
+	if guard > 0 and is_on_floor() and Input.is_action_just_pressed(prefix + "_crouch") and _drop_through():
+		guard = 0
+		return true
 	if attack_window > 0 and Input.is_action_just_pressed(prefix + "_attack"):
 		guard = 0
 		drop = 0
@@ -243,8 +248,6 @@ func _control(delta: float) -> void:
 	if _shield(delta):
 		crouch = 0.0  # the shield pops you up to full height
 		return
-	if _wants_drop() and _drop_through():
-		return
 	if is_on_floor() and squat == 0 and attack_time < 0.0 and Input.is_action_pressed(prefix + "_crouch"):
 		crouch = minf(crouch + 1.0 / SQUAT_FRAMES, 1.0)
 	elif attack_time >= 0.0 or not is_on_floor() or squat > 0:
@@ -296,14 +299,6 @@ func _control(delta: float) -> void:
 		aim_at = Vector2.INF
 		charge = 0.0
 		dj = 0  # double jump cancel: keep the current speed, then fall
-
-
-# Crouch and Drop together fall through a raised platform.
-func _wants_drop() -> bool:
-	var crouching := Input.is_action_pressed(prefix + "_crouch")
-	var dropping := Input.is_action_pressed(prefix + "_drop")
-	var pressed := Input.is_action_just_pressed(prefix + "_crouch") or Input.is_action_just_pressed(prefix + "_drop")
-	return crouching and dropping and pressed and is_on_floor() and squat == 0 and attack_time < 0.0
 
 
 func _drop_through() -> bool:

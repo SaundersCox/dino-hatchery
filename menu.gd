@@ -97,11 +97,12 @@ func _build_help() -> void:
 		lines.append_array([
 			"Left pad: run; its bottom crouches or fast falls.",
 			"Jump: tap the oval, or slide into it from Shield.",
+			"Drop through a platform: hold Shield, then slide the pad down.",
 		])
 	else:
 		lines.append_array([
-			"A / D run    W jump    S crouch, fast fall    Space shield",
-			"S + Shift: drop through a platform",
+			"A / D run    Space jump    S crouch, fast fall    Left Shift shield",
+			"Drop through a platform: shield first, then tap S.",
 			"R restart    Esc menu    1 2 mode    H help    Enter start",
 		])
 	# A timeline from Shield to Jump.
