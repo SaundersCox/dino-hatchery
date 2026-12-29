@@ -35,7 +35,7 @@ func _ready() -> void:
 	camera.position = Vector2(640, 360)
 	add_child(camera)
 	camera.make_current()
-	hud = main._add_label(Vector2(40, 650), 30)
+	hud = main._add_label(Vector2(40, 20 if main.touch else 650), 30)
 	_update_hud()
 
 

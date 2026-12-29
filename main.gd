@@ -32,11 +32,14 @@ var banner: Label
 var game_over := false
 var ui: CanvasLayer
 var coop: Coop
+var touch := DisplayServer.is_touchscreen_available()
 
 
 func _ready() -> void:
 	process_physics_priority = 10  # resolve hits after both fighters move
 	_setup_input()
+	if touch:
+		add_child(TouchControls.new())
 	ui = CanvasLayer.new()  # text stays put when the co-op camera scrolls
 	add_child(ui)
 	banner = _add_label(Vector2(0, 40), 36)
@@ -63,7 +66,8 @@ func start_fight() -> void:
 	_add_platform(Rect2(780, FLOOR_Y - layout.side, 200, 16), true, layout.swing, -1.0)
 	_add_fighter("p1", COLORS[picks[0]], Vector2(400, 180), 1)
 	_add_fighter("p2", COLORS[picks[1]], Vector2(880, 180), -1)
-	hud = [_add_label(Vector2(100, 640), 32), _add_label(Vector2(880, 640), 32)]
+	var y := 20 if touch else 640  # keep clear of the thumb buttons
+	hud = [_add_label(Vector2(100, y), 32), _add_label(Vector2(720 if touch else 880, y), 32)]
 	_update_hud()
 	queue_redraw()
 
@@ -81,6 +85,8 @@ func _update_menu() -> void:
 
 
 func _menu_input() -> void:
+	if touch:
+		ready_players[1] = true  # one phone, one player, until online play exists
 	for i in 2:
 		var prefix := "p%d" % (i + 1)
 		if Input.is_action_just_pressed(prefix + "_attack"):

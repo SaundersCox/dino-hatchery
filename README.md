@@ -69,6 +69,10 @@ Choose it on the menu with Jump. Run right together to reach the nest. Headbutt 
 
 Knock your opponent off the stage. The higher their damage %, the farther they fly. Each player has 3 lives.
 
+## Phones
+
+On a touchscreen, buttons for player 1 appear on screen. Player 2 has no controls there until online play is added.
+
 ## Credits
 
 Movement and shield timing is based on how Yoshi plays in Super Smash Bros. Melee, using [The Yoshi Guide](https://www.theyoshiguide.com/home) as a reference. Some values are tuned or simplified for this game.
