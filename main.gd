@@ -3,6 +3,26 @@ extends Node2D
 # Area a fighter must stay inside to avoid losing a life.
 const BLAST_ZONE := Rect2(-150, -250, 1580, 1100)
 
+const COLOR_NAMES := ["Light Green", "Light Red", "Light Blue", "Yellow", "Pink"]
+const COLORS := [Color("90ee90"), Color("ff7b7b"), Color("add8e6"), Color("ffe45c"), Color("ffb6d9")]
+const FLOOR_Y := 540.0
+# Heights are measured up from the main platform. "swing" is how far the left
+# and right platforms travel up and down.
+const STAGES := [
+	{"name": "Low Nest", "side": 100.0, "middle": 200.0, "swing": 0.0},
+	{"name": "High Nest", "side": 200.0, "middle": 310.0, "swing": 0.0},
+	{"name": "Seesaw", "side": 150.0, "middle": 255.0, "swing": 60.0},
+]
+const SWING_SECONDS := 5.0
+
+# Static, so the choices survive a rematch.
+static var picks := [0, 2]
+static var stage := 0
+static var fighting := false
+
+var ready_players := [false, false]
+var movers: Array = []  # [body, rect index, base y, direction]
+var clock := 0.0
 var fighters: Array[Fighter] = []
 var platforms: Array[Rect2] = []
 var hud: Array[Label] = []
@@ -13,16 +33,61 @@ var game_over := false
 func _ready() -> void:
 	process_physics_priority = 10  # resolve hits after both fighters move
 	_setup_input()
-	_add_platform(Rect2(240, 500, 800, 40), false)
-	_add_platform(Rect2(330, 370, 200, 16), true)
-	_add_platform(Rect2(750, 370, 200, 16), true)
-	_add_fighter("p1", Color("4fc3f7"), Vector2(420, 300), 1)
-	_add_fighter("p2", Color("ff8a65"), Vector2(860, 300), -1)
-	hud = [_add_label(Vector2(100, 640), 32), _add_label(Vector2(880, 640), 32)]
-	banner = _add_label(Vector2(0, 120), 40)
-	banner.size = Vector2(1280, 100)
+	banner = _add_label(Vector2(0, 40), 36)
+	banner.size = Vector2(1280, 600)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if fighting:
+		start_fight()
+	else:
+		_update_menu()
+
+
+func start_fight() -> void:
+	fighting = true
+	banner.text = ""
+	var layout: Dictionary = STAGES[stage]
+	_add_platform(Rect2(190, FLOOR_Y, 900, 40), false)
+	_add_platform(Rect2(300, FLOOR_Y - layout.side, 200, 16), true, layout.swing, 1.0)
+	_add_platform(Rect2(540, FLOOR_Y - layout.middle, 200, 16), true)
+	_add_platform(Rect2(780, FLOOR_Y - layout.side, 200, 16), true, layout.swing, -1.0)
+	_add_fighter("p1", COLORS[picks[0]], Vector2(400, 180), 1)
+	_add_fighter("p2", COLORS[picks[1]], Vector2(880, 180), -1)
+	hud = [_add_label(Vector2(100, 640), 32), _add_label(Vector2(880, 640), 32)]
 	_update_hud()
+	queue_redraw()
+
+
+func _update_menu() -> void:
+	var lines := ["DINO HATCHERY", ""]
+	for i in 2:
+		var state := "READY" if ready_players[i] else "choosing"
+		lines.append("Player %d:  < %s >   %s" % [i + 1, COLOR_NAMES[picks[i]], state])
+	lines.append_array(["", "Stage:  " + STAGES[stage].name, "",
+		"Left / Right: color      Jump: stage      Attack: ready",
+		"P1: A D W F      P2: arrows and L"])
+	banner.text = "\n".join(lines)
+	queue_redraw()
+
+
+func _menu_input() -> void:
+	for i in 2:
+		var prefix := "p%d" % (i + 1)
+		if Input.is_action_just_pressed(prefix + "_attack"):
+			ready_players[i] = not ready_players[i]
+		if ready_players[i]:
+			continue
+		var step := int(Input.is_action_just_pressed(prefix + "_right")) \
+				- int(Input.is_action_just_pressed(prefix + "_left"))
+		if step != 0:
+			picks[i] = posmod(picks[i] + step, COLORS.size())
+			if picks[i] == picks[1 - i]:  # no two dinos the same color
+				picks[i] = posmod(picks[i] + step, COLORS.size())
+		if Input.is_action_just_pressed(prefix + "_jump"):
+			stage = (stage + 1) % STAGES.size()
+	if ready_players[0] and ready_players[1]:
+		start_fight()
+	else:
+		_update_menu()
 
 
 func _setup_input() -> void:
@@ -35,9 +100,12 @@ func _setup_input() -> void:
 	_bind("p2_jump", [KEY_UP], 1, JOY_BUTTON_A)
 	_bind("p2_attack", [KEY_L], 1, JOY_BUTTON_X)
 	_bind("restart", [KEY_R], -1, JOY_BUTTON_START)
+	_bind("menu", [KEY_ESCAPE], -1, JOY_BUTTON_BACK)
 
 
 func _bind(action: String, keys: Array, device: int, button: JoyButton, stick := 0.0) -> void:
+	if InputMap.has_action(action):
+		return  # already set up before a rematch
 	InputMap.add_action(action, 0.3)
 	for key in keys:
 		var event := InputEventKey.new()
@@ -55,8 +123,9 @@ func _bind(action: String, keys: Array, device: int, button: JoyButton, stick :=
 		InputMap.action_add_event(action, motion)
 
 
-func _add_platform(rect: Rect2, one_way: bool) -> void:
-	var body := StaticBody2D.new()
+func _add_platform(rect: Rect2, one_way: bool, swing := 0.0, direction := 0.0) -> void:
+	# AnimatableBody2D carries fighters standing on it when it moves.
+	var body := AnimatableBody2D.new()
 	body.position = rect.get_center()
 	var shape := CollisionShape2D.new()
 	var box := RectangleShape2D.new()
@@ -66,6 +135,18 @@ func _add_platform(rect: Rect2, one_way: bool) -> void:
 	body.add_child(shape)
 	add_child(body)
 	platforms.append(rect)
+	if swing > 0.0:
+		movers.append([body, platforms.size() - 1, body.position.y, swing * direction])
+
+
+func _move_platforms(delta: float) -> void:
+	clock += delta
+	for mover in movers:
+		var body: AnimatableBody2D = mover[0]
+		body.position.y = mover[2] + mover[3] * sin(TAU * clock / SWING_SECONDS)
+		platforms[mover[1]].position.y = body.position.y - platforms[mover[1]].size.y / 2.0
+	if not movers.is_empty():
+		queue_redraw()
 
 
 func _add_fighter(prefix: String, color: Color, spawn: Vector2, facing: int) -> void:
@@ -87,7 +168,15 @@ func _add_label(at: Vector2, font_size: int) -> Label:
 	return label
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if Input.is_action_just_pressed("menu"):
+		fighting = false
+		get_tree().reload_current_scene()
+		return
+	if not fighting:
+		_menu_input()
+		return
+	_move_platforms(delta)
 	if Input.is_action_just_pressed("restart"):
 		get_tree().reload_current_scene()
 		return
@@ -100,7 +189,7 @@ func _physics_process(_delta: float) -> void:
 		var attacker := fighters[i]
 		var target := fighters[1 - i]
 		if attacker.attack_active() and not attacker.has_hit and target.invulnerable <= 0.0 \
-				and attacker.hitbox().intersects(target.hurtbox()):
+				and target.is_hit_by(attacker.hitbox()):
 			hits.append([attacker, target, attacker.facing])
 	for hit in hits:
 		hit[0].has_hit = true
@@ -126,7 +215,7 @@ func _end_game() -> void:
 		text = "Player 1 wins!"
 	elif fighters[1].stocks > 0:
 		text = "Player 2 wins!"
-	banner.text = text + "\nPress R or Start to play again"
+	banner.text = text + "\nR / Start: rematch      Esc / Back: menu"
 	for fighter in fighters:
 		fighter.set_physics_process(false)
 
