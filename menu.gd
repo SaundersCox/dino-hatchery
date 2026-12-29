@@ -2,7 +2,7 @@ class_name Menu
 extends CanvasLayer
 
 # Mode select, dino color and the help panel.
-const MODE_NAMES := ["SOLO", "CO-OP", "1V1"]
+const MODE_NAMES := ["SOLO", "CO-OP", "1 v 1"]
 
 var main
 var mode_buttons: Array[Button] = []
@@ -10,6 +10,8 @@ var preview: DinoPreview
 var info: Label
 var start_button: Button
 var help: Panel
+var help_pages: Array[Control] = []  # how to play, then game modes
+var page_button: Button
 var help_button: Button
 var lobby: Panel
 var lobby_text: Label
@@ -22,7 +24,6 @@ func _ready() -> void:
 		var button := _button(MODE_NAMES[i], Vector2(250 + i * 230, 130), Vector2(210, 80))
 		button.pressed.connect(choose_mode.bind(i))
 		mode_buttons.append(button)
-	mode_buttons[2].disabled = true  # 1v1 comes later
 	help_button = _button("?", Vector2(960, 130), Vector2(80, 80))
 	help_button.pressed.connect(toggle_help)
 	info = _text("", Vector2(0, 250), 30)
@@ -78,27 +79,40 @@ func _round(button: Button) -> void:
 		button.add_theme_stylebox_override(state, box)
 
 
-func _row(y: float, title: String, parts: Array) -> void:
-	var name_label := Label.new()
-	name_label.text = title
-	name_label.position = Vector2(40, y + 10)
-	name_label.add_theme_font_size_override("font_size", 22)
-	help.add_child(name_label)
-	var x := 120.0
+# One box of a table.
+func _cell(page: Control, at: Vector2, size: Vector2, text: String, fill: Color, font := 19) -> void:
+	var block := Label.new()
+	block.text = text
+	block.position = at
+	block.size = size - Vector2(4, 4)
+	block.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	block.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	block.add_theme_font_size_override("font_size", font)
+	block.add_theme_constant_override("line_spacing", -4)
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.set_corner_radius_all(10)
+	block.add_theme_stylebox_override("normal", box)
+	page.add_child(block)
+
+
+func _line(page: Control, y: float, text: String, font := 19, color := Color.WHITE) -> void:
+	var label := Label.new()
+	label.text = text
+	label.position = Vector2(0, y)
+	label.size = Vector2(1100, font * 1.5)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", font)
+	label.add_theme_color_override("font_color", color)
+	page.add_child(label)
+
+
+# A row of the frame tables: a name, then [text, width, color] boxes.
+func _row(page: Control, y: float, title: String, parts: Array) -> void:
+	_cell(page, Vector2(36, y), Vector2(100, 48), title, Color("2a2850"))
+	var x := 136.0
 	for part in parts:
-		var block := Label.new()
-		block.text = part[0]
-		block.position = Vector2(x, y)
-		block.size = Vector2(part[1] - 6, 54)
-		block.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		block.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		block.add_theme_font_size_override("font_size", 18)
-		block.add_theme_constant_override("line_spacing", -4)
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = part[2]
-		fill.set_corner_radius_all(14)
-		block.add_theme_stylebox_override("normal", fill)
-		help.add_child(block)
+		_cell(page, Vector2(x, y), Vector2(part[1], 48), part[0], part[2], 18)
 		x += part[1]
 
 
@@ -110,65 +124,109 @@ func _build_help() -> void:
 	back.bg_color = Color(0.09, 0.08, 0.18, 0.98)
 	back.set_corner_radius_all(32)
 	help.add_theme_stylebox_override("panel", back)
-	var lines := [
-		"Solo: clear each area to scroll on. 3 lives, 100 points per enemy.",
-		"Co-op: START makes an invite link; share your 3 lives. 1v1: coming soon.",
-		"Reflect a laser to defeat whoever fired it: Shield on frame 1 or 2.",
-		"Parry: get hit on your uncovered head while curling up, then jump out.",
-		"Tip: it is much easier if you crouch, shield, then jump fast. Your head rises into high shots.",
-		"To reach an enemy on a platform, reflect from the same platform.",
-		"",
-		"FRAMES AFTER PRESSING SHIELD (60 = 1 second)",
-		"",
-		"",
-		"",
-		"",
-		"",
-		"",
-	]
-	if main.touch:
-		lines.append_array([
-			"Left pad: run; its bottom crouches or fast falls.",
-			"Jump: tap the oval, or slide into it from Shield.",
-			"PARRY button: shields and jumps out for you.",
-			"Drop through a platform: hold Shield, then slide the pad down.",
-		])
-	else:
-		lines.append_array([
-			"A / D run    Space jump    S crouch, fast fall    Left Shift shield",
-			"E: parry button, shields and jumps out for you.    Left click: toss an egg.",
-			"Drop through a platform: shield first, then tap S.",
-			"R restart    Esc menu    1 2 mode    H help    Enter start",
-		])
-	# What happens to a shot that arrives on each frame after pressing Shield.
-	var teal := Color("0097a7")
-	var gold := Color("b58900")
-	var red := Color("8a4444")
-	var grey := Color("555a66")
-	_row(286, "Body", [["1-2\nREFLECT", 250, teal], ["3-4\nblocked", 250, red],
-			["5-6\nblocked", 250, red], ["7+\nin the egg", 180, red]])
-	_row(346, "Head", [["1-2\nREFLECT", 250, teal], ["3-6\nPARRY if you jump out", 500, gold],
-			["7+\nin the egg", 180, red]])
-	_row(406, "Jump", [["1\nshield", 120, grey], ["2-6\njump out", 630, grey],
-			["7+\ntoo late", 180, red]])
-	var text := Label.new()
-	text.text = "\n".join(lines)
-	text.position = Vector2(40, 25)
-	text.add_theme_font_size_override("font_size", 23)
-	help.add_child(text)
-	var close := Button.new()
-	close.text = "CLOSE"
-	close.position = Vector2(910, 585)
-	close.size = Vector2(160, 70)
-	close.focus_mode = Control.FOCUS_NONE
-	close.pressed.connect(toggle_help)
-	_round(close)
-	help.add_child(close)
+	help_pages = [_build_how_to(), _build_modes()]
+	for page in help_pages:
+		help.add_child(page)
+	page_button = _help_button("GAME MODES", 300)
+	page_button.pressed.connect(func(): _show_page(0 if help_pages[1].visible else 1))
+	_help_button("CLOSE", 580).pressed.connect(toggle_help)
 	help.visible = false
 	add_child(help)
 
 
+func _help_button(text: String, x: float) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.position = Vector2(x, 600)
+	button.size = Vector2(220, 56)
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 26)
+	_round(button)
+	help.add_child(button)
+	return button
+
+
+func _show_page(index: int) -> void:
+	for i in help_pages.size():
+		help_pages[i].visible = i == index
+	page_button.text = "GAME MODES" if index == 0 else "HOW TO PLAY"
+
+
+func _build_how_to() -> Control:
+	var page := Control.new()
+	var name_fill := Color("2a2850")
+	var value_fill := Color("3d3a74")
+	var gold_text := Color("ffe45c")
+	_line(page, 10, "HOW TO PLAY", 30)
+	_line(page, 52, "Goal: rack up points and clear levels by reflecting lasers and tossing eggs at bad guys.", 22, gold_text)
+	var controls := [
+		["Run", "A / D"], ["Shield", "Left Shift"],
+		["Jump", "Space or W"], ["Parry button", "E (jumps out for you)"],
+		["Crouch, fast fall", "S"], ["Toss an egg", "Left click"],
+		["Drop through", "Shield, then tap S"], ["Restart / menu", "R / Esc"],
+	]
+	if main.touch:
+		controls = [
+			["Run", "Left pad"], ["Shield", "SHIELD"],
+			["Jump", "Oval, or slide from Shield"], ["Parry button", "PARRY (jumps out for you)"],
+			["Crouch, fast fall", "Bottom of the pad"], ["Toss an egg", "Tap the level"],
+			["Drop through", "Shield, then slide down"], ["Restart / menu", "AGAIN / MENU"],
+		]
+	for i in controls.size():
+		var x := 36.0 + (i % 2) * 516.0
+		var y := 92.0 + (i / 2) * 36.0
+		_cell(page, Vector2(x, y), Vector2(200, 36), controls[i][0], name_fill)
+		_cell(page, Vector2(x + 200, y), Vector2(312, 36), controls[i][1], value_fill)
+
+	var teal := Color("0097a7")
+	var gold := Color("b58900")
+	var red := Color("8a4444")
+	var grey := Color("555a66")
+	_line(page, 244, "SHIELD: pressing it is frame 1 (60 frames = 1 second). What a laser does on each frame:", 20)
+	_row(page, 276, "Body", [["1-2  REFLECT", 260, teal], ["3-6  blocked (5-6 wear the shield down)", 560, red], ["7+  in the egg", 180, red]])
+	_row(page, 324, "Head", [["1-2  REFLECT", 260, teal], ["3-6  PARRY if you jump out", 560, gold], ["7+  in the egg", 180, red]])
+	_row(page, 372, "Jump", [["1  press Shield", 130, grey], ["2-6  jump out", 690, grey], ["7+  stuck", 180, grey]])
+	_line(page, 428, "EGG TOSS, 54 frames", 20)
+	_row(page, 460, "Egg", [["1-17  wind up", 320, grey], ["18  egg leaves", 220, gold], ["19-54  finishing: stuck if on the ground", 460, grey]])
+	_line(page, 516, "Tip: crouch, shield, then jump fast. Your head rises into high shots, which makes a parry easier.")
+	_line(page, 546, "To reach an enemy on a platform, reflect from the same platform, or toss an egg.")
+	return page
+
+
+func _build_modes() -> Control:
+	var page := Control.new()
+	var head := Color("555a66")
+	var name_fill := Color("2a2850")
+	var value_fill := Color("3d3a74")
+	_line(page, 14, "GAME MODES", 30)
+	var modes := [
+		["Mode", "Players", "How it works"],
+		["Solo", "1", "Clear each area to scroll on. 3 lives, a boss every 3rd area."],
+		["Co-op", "2 online", "The same level with shared lives and eggs. START gives an invite link."],
+		["1 v 1", "2 online", "Knock the other off 3 times. Eggs appear on the stage to pick up."],
+	]
+	for i in modes.size():
+		var y := 66.0 + i * 52.0
+		_cell(page, Vector2(36, y), Vector2(120, 52), modes[i][0], head if i == 0 else name_fill)
+		_cell(page, Vector2(156, y), Vector2(130, 52), modes[i][1], head if i == 0 else value_fill)
+		_cell(page, Vector2(286, y), Vector2(778, 52), modes[i][2], head if i == 0 else value_fill)
+	_line(page, 290, "POINTS (solo and co-op)", 22)
+	var points := [
+		["Reflect a laser", "100"], ["Jump out of a parry or reflect", "200"],
+		["Enemy beaten by a laser", "100"], ["Enemy beaten by an egg", "50"],
+		["Area cleared", "300, and 1 more egg"],
+	]
+	for i in points.size():
+		var y := 330.0 + i * 40.0
+		_cell(page, Vector2(250, y), Vector2(360, 40), points[i][0], name_fill)
+		_cell(page, Vector2(610, y), Vector2(240, 40), points[i][1], value_fill)
+	_line(page, 546, "Keys: 1 2 3 pick a mode, H opens help, Enter starts.", 18)
+	page.visible = false
+	return page
+
+
 func toggle_help() -> void:
+	_show_page(0)
 	help.visible = not help.visible
 
 
@@ -187,10 +245,11 @@ func change_color(step: int) -> void:
 
 
 func start() -> void:
-	if not main.can_start() or help.visible or lobby.visible:
+	if help.visible or lobby.visible:
 		return
-	if main.mode == main.Mode.COOP:
+	if main.mode != main.Mode.SOLO:
 		_connect()
+		main.net.mode = main.mode
 		main.net.host(main.picks[0])
 	else:
 		main.start_fight.call_deferred()
@@ -272,10 +331,9 @@ func _refresh() -> void:
 	info.text = [
 		"Side-scroller: reflect the lasers to defeat the enemies.",
 		"Play the side-scroller together: START gives you an invite link.",
-		"1v1 stages: Low Nest, High Nest, Seesaw.\nComing soon.",
+		"Knock your friend off 3 times. Grab the eggs that appear, then click or tap to toss.",
 	][main.mode]
 	preview.color = main.COLORS[main.picks[0]]
-	start_button.disabled = not main.can_start()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

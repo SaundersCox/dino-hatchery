@@ -9,6 +9,7 @@ const POINTS := 100          # for each enemy defeated
 const REFLECT_POINTS := 100
 const PARRY_POINTS := 200    # for jumping out of a parry
 const EGG_POINTS := 50       # for an enemy defeated with an egg
+const CLEAR_POINTS := 300    # for clearing an area
 const POPUP_FRAMES := 45
 const START_EGGS := 2        # plus one for each new area
 const BOSS_EVERY := 3        # every third area
@@ -118,6 +119,14 @@ func body_of(enemy: Dictionary) -> Rect2:
 	return Rect2(enemy.x - 18, feet_of(enemy) - 72, 36, 72)
 
 
+func ammo_of(_who: int) -> int:
+	return ammo
+
+
+func spend(_who: int) -> void:
+	ammo -= 1
+
+
 func step(delta: float) -> void:
 	advance(delta)
 	present()
@@ -142,6 +151,8 @@ func advance(delta: float) -> void:
 	var left := area * AREA
 	if enemies.is_empty() and not cleared:
 		cleared = true
+		ammo += 1  # the reward for the round, announced with the GO sign
+		score += CLEAR_POINTS
 		_build_area(area + 1)
 		waiting = _make_enemies(area + 1)
 	# The way right only opens once the area is clear.
@@ -159,7 +170,6 @@ func advance(delta: float) -> void:
 		cleared = false
 		lasers.clear()
 		main.eggs.eggs.clear()
-		ammo += 1
 		main.clock = 0.0  # moving platforms start out level
 		enemies = waiting.duplicate()
 		waiting.clear()
@@ -283,7 +293,7 @@ func _move_enemies() -> void:
 
 # The GO sign fades in and out twice.
 func _flash_go() -> void:
-	main.banner.text = "GO  >>>"
+	main.banner.text = "+%d      +1 EGG\nGO  >>>" % CLEAR_POINTS
 	main.banner.modulate.a = 0.0
 	go_tween = create_tween().set_loops(2)
 	go_tween.tween_property(main.banner, "modulate:a", 1.0, 0.2)

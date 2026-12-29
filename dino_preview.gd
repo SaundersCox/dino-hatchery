@@ -12,7 +12,10 @@ func _draw() -> void:
 	var chest: Vector2 = Fighter.OVALS[Fighter.FIRST_HEAD_OVAL - 2][0]
 	var head: Vector2 = Fighter.OVALS[Fighter.FIRST_HEAD_OVAL][0]
 	draw_line(chest + Vector2(0, -6), head + Vector2(0, 6), color, 11.0)
+	draw_colored_polygon(Fighter.tail_points(Fighter.OVALS[1][0], Fighter.OVALS[2][0], 0.0), color)
 	for i in Fighter.OVALS.size():
+		if i == 1 or i == 2:
+			continue  # the tail, drawn above
 		var oval: Array = Fighter.OVALS[i]
 		var points := PackedVector2Array()
 		for step in 32:

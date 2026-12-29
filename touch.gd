@@ -16,13 +16,11 @@ const JUMP_ANGLE := PI / 4.0
 const BUTTONS := [
 	# action, label, center, radius
 	["p1_parry", "PARRY", Vector2(880, 658), 58.0],
-	["p1_attack", "TOSS", Vector2(880, 658), 58.0],
 	["menu", "MENU", Vector2(1225, 50), 40.0],
 	["restart", "AGAIN", Vector2(1125, 50), 40.0],
 ]
 
 var main
-var toss: Label
 var jump_finger := -1
 var finger := -1     # the finger that started on Shield
 var jumped := false  # it has slid up to Jump
@@ -42,10 +40,6 @@ func _ready() -> void:
 	jump.position = JUMP_AT + Vector2(-62, -52)
 	add_child(jump)
 	for data in BUTTONS:
-		if data[0] == "p1_attack" and main.mode != main.Mode.VERSUS:
-			continue  # no eggs in solo
-		if data[0] == "p1_parry" and main.mode == main.Mode.VERSUS:
-			continue
 		var radius: float = data[3]
 		var button := TouchScreenButton.new()
 		button.action = data[0]
@@ -56,9 +50,7 @@ func _ready() -> void:
 		button.shape_centered = false
 		button.shape_visible = false
 		add_child(button)
-		var circle := _add_circle(data[1], data[2], radius)
-		if data[0] == "p1_attack":
-			toss = circle
+		_add_circle(data[1], data[2], radius)
 	_add_pad()
 	_add_circle("SHIELD", SHIELD_AT, SHIELD_RADIUS)
 
@@ -77,12 +69,6 @@ func _add_circle(text: String, center: Vector2, radius: float) -> Label:
 	label.add_theme_stylebox_override("normal", circle)
 	add_child(label)
 	return label
-
-
-# Toss is dim until a parry unlocks it.
-func _process(_delta: float) -> void:
-	if toss and not main.fighters.is_empty():
-		toss.modulate.a = 1.0 if main.fighters[0].attack_window > 0 else 0.35
 
 
 func _on_jump(at: Vector2) -> bool:

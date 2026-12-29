@@ -21,9 +21,9 @@ func step(delta: float) -> void:
 		var thrower: Fighter = main.fighters[i]
 		if thrower.egg_to_throw == Vector2.ZERO:
 			continue
-		if not main.level or main.level.ammo > 0:
-			if main.level:
-				main.level.ammo -= 1
+		if not main.rules or main.rules.ammo_of(i) > 0:
+			if main.rules:
+				main.rules.spend(i)
 			eggs.append({"pos": thrower.position + thrower.egg_offset, "vel": thrower.egg_to_throw,
 					"owner": i, "age": 0, "burst": 0, "done": []})
 		thrower.egg_to_throw = Vector2.ZERO

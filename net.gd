@@ -24,6 +24,7 @@ var code := ""
 var seed := 0
 var my_color := 0
 var their_color := 0
+var mode := 0           # co-op or 1 v 1: the host decides
 var peer: WebRTCPeerConnection
 var channel: WebRTCDataChannel
 var request: HTTPRequest
@@ -82,6 +83,7 @@ func join(room: String, color: int) -> void:
 		return
 	seed = int(offer.get("seed", 0))
 	their_color = int(offer.get("color", 0))
+	mode = int(offer.get("mode", 1))
 	status.emit("Connecting...")
 	peer.set_remote_description("offer", offer.sdp)
 	_add_candidates(offer)
@@ -221,7 +223,7 @@ func _make_peer() -> bool:
 
 
 func _described(type: String, sdp: String) -> void:
-	description = {"sdp": sdp, "candidates": [], "color": my_color, "seed": seed}
+	description = {"sdp": sdp, "candidates": [], "color": my_color, "seed": seed, "mode": mode}
 	peer.set_local_description(type, sdp)
 	gathering = 0.0
 	waiting_to_send = true

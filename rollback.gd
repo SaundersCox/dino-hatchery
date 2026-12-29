@@ -62,7 +62,7 @@ func step() -> void:
 		mine[frame + DELAY] = _buttons_now()
 		_advance()
 	_send()
-	main.level.present()
+	main.rules.present()
 	_compare()
 	_forget_old()
 
@@ -105,22 +105,22 @@ func _advance() -> void:
 		again = again or dino.buttons & ~dino.last_buttons & Fighter.AGAIN_BIT != 0
 	if main.game_over:
 		if again:
-			main.level.restart()
+			main.rules.restart()
 	else:
 		for dino in main.fighters:
 			dino._physics_process(STEP)
-		main.level.advance(STEP)
+		main.rules.advance(STEP)
 	frame += 1
 
 
 func save() -> Dictionary:
 	return {"dinos": main.fighters.map(func(dino): return dino.save_state()),
-			"level": main.level.save_state()}
+			"level": main.rules.save_state()}
 
 
 func _load(at: int) -> void:
 	var state: Dictionary = states[at]
-	main.level.load_state(state.level)
+	main.rules.load_state(state.level)
 	for i in 2:
 		main.fighters[i].load_state(state.dinos[i])
 	frame = at

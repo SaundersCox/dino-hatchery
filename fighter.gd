@@ -44,6 +44,8 @@ const SHIELD_MAX := 60.0
 const SHIELD_DRAIN := 0.28
 const SHIELD_REGEN := 0.07
 const FEET := 37.0        # from the dino's center down
+const STRIDE_STEP := TAU * 2.2 / 60.0  # a walking leg swings 2.2 times a second
+const STRIDE_REACH := 7.0
 const WAVELAND_WINDOW := 2  # frames after your feet rise past a platform
 const PARRY_ATTACK_FRAMES := 60  # how long after a parry you may attack
 const FAST_FALL := 1350.0
@@ -87,11 +89,12 @@ const STATE := ["position", "velocity", "facing", "jumps_left", "coyote", "buffe
 		"egg_to_throw", "egg_offset", "auto_jump", "parried", "reflected", "attack_window", "fast_falling",
 		"charge", "hitstun", "invulnerable", "guard", "drop", "dodge", "dodge_velocity",
 		"dodge_buffer", "helpless", "land_lag", "sliding", "recent_y", "waveland_open",
-		"parry_flash", "dj", "squat", "crouch", "shield_health", "damage", "buttons", "last_buttons", "aim_at", "grounded"]
+		"parry_flash", "dj", "squat", "crouch", "shield_health", "damage", "buttons", "last_buttons", "aim_at", "grounded", "stocks", "stride"]
 
 var parry_done := false  # a parry just completed; the level scores it and clears this
 var upgrade_done := false  # the same, for jumping out after a reflect
 var reflected := false  # reflected during this shield
+var stride := 0.0  # where the feet are in their swing; 0 is at rest
 var grounded := false  # standing on something after the last move; ours, so it can be rewound
 var toss_at := Vector2.INF  # a spot clicked or tapped this frame, to toss an egg at
 var online := false  # reads "buttons" instead of the keyboard
@@ -190,6 +193,7 @@ func respawn() -> void:
 	position = spawn
 	velocity = Vector2.ZERO
 	grounded = false
+	stride = 0.0
 	damage = 0.0
 	attack_time = -1.0
 	attack_window = 0
@@ -267,6 +271,12 @@ func _physics_process(delta: float) -> void:
 	if not grounded or absf(velocity.x) < 1.0:
 		sliding = false
 	waveland_open = _can_waveland()
+	if dj > 0:
+		stride = fposmod(stride + 2.0 * STRIDE_STEP, TAU)  # kicking, twice as fast
+	elif grounded and absf(velocity.x) > 20.0 and not sliding:
+		stride = fposmod(stride + STRIDE_STEP, TAU)
+	else:
+		stride = 0.0
 	toss_at = Vector2.INF
 	parry_flash = maxi(parry_flash - 1, 0)
 	queue_redraw()
@@ -437,8 +447,8 @@ func _control(delta: float) -> void:
 
 # A click or tap in the level, with an egg to spare and nothing else going on.
 func _wants_to_toss() -> bool:
-	var level = get_parent().level
-	return toss_at != Vector2.INF and level != null and level.ammo > 0 \
+	var world = get_parent()
+	return toss_at != Vector2.INF and world.rules != null and world.rules.ammo_of(world.fighters.find(self)) > 0 \
 			and attack_time < 0.0 and squat == 0
 
 
@@ -663,6 +673,52 @@ func take_hit(direction: int) -> String:
 	return "hit"
 
 
+# The dino as drawn: the hurtbox ovals, but with the tail as one curved crescent
+# and the legs swinging. The swing is only for show.
+func _outline(grow: float) -> Array:
+	var ovals := _ovals()
+	var shapes := []
+	for i in ovals.size():
+		if i == 1 or i == 2:
+			continue  # the tail ovals
+		var oval: Array = ovals[i]
+		var center: Vector2 = oval[0]
+		if i == 0 or i == 5:  # legs move opposite ways, lifting as they come forward
+			var swing := sin(stride) * (1.0 if i == 5 else -1.0)
+			center += Vector2(swing * STRIDE_REACH, -maxf(cos(stride) * (1.0 if i == 5 else -1.0), 0.0) * 4.0 if stride > 0.0 else 0.0)
+		shapes.append(_oval_points([center, oval[1] + Vector2.ONE * grow, oval[2]]))
+	var tail := tail_points(ovals[1][0], ovals[2][0], grow)
+	for i in tail.size():
+		tail[i].x *= facing
+	shapes.insert(1, tail)  # over the back leg, under the body
+	return shapes
+
+
+# A crescent from the rump, sweeping back and curling up to a point. An outline
+# or glow grows the finished shape, so it can't fold over on itself.
+static func tail_points(tip_oval: Vector2, base_oval: Vector2, grow: float) -> PackedVector2Array:
+	var start := base_oval + Vector2(8, 2)
+	var tip := tip_oval + Vector2(-2, -13)
+	var bend := Vector2(tip_oval.x - 9.0, base_oval.y + 12.0)
+	var outer := PackedVector2Array()
+	var inner := PackedVector2Array()
+	for step in 12:
+		var t := step / 12.0
+		var at := start.lerp(bend, t).lerp(bend.lerp(tip, t), t)
+		var along := (bend - start).lerp(tip - bend, t).normalized()
+		var across := Vector2(-along.y, along.x)
+		var width := 8.0 * (1.0 - t * t)
+		outer.append(at + across * width)
+		inner.append(at - across * width)
+	inner.reverse()
+	outer.append(tip)
+	outer.append_array(inner)
+	if grow <= 0.0:
+		return outer
+	var grown := Geometry2D.offset_polygon(outer, grow, Geometry2D.JOIN_ROUND)
+	return grown[0] if not grown.is_empty() else outer
+
+
 func _draw() -> void:
 	var tint := Color.WHITE if hitstun > 0.0 else color
 	if invulnerable > 0.0 and int(invulnerable * 12.0) % 2 == 0:
@@ -671,16 +727,17 @@ func _draw() -> void:
 		tint.a = 0.45
 	_draw_glow()
 	if dj > 0:  # white rim while armored
-		for oval in _ovals():
-			draw_colored_polygon(_oval_points([oval[0], oval[1] + Vector2(3, 3), oval[2]]), Color.WHITE)
+		for points in _outline(3.0):
+			draw_colored_polygon(points, Color.WHITE)
 	var ovals := _ovals()
 	# A neck so the head sits on the body. Only the ovals can be hit.
 	var chest: Vector2 = ovals[FIRST_HEAD_OVAL - 2][0]
 	var head: Vector2 = ovals[FIRST_HEAD_OVAL][0]
 	draw_line(Vector2(facing * chest.x, chest.y - 6.0), Vector2(facing * head.x, head.y + 6.0), tint, 11.0)
-	for i in ovals.size():
+	var shapes := _outline(0.0)
+	for i in shapes.size():
 		var shade := tint.darkened(0.25) if i == 0 else tint  # back leg
-		draw_colored_polygon(_oval_points(ovals[i]), shade)
+		draw_colored_polygon(shapes[i], shade)
 	var eye: Vector2 = ovals[FIRST_HEAD_OVAL][0] + Vector2(3, -4)
 	draw_circle(Vector2(facing * eye.x, eye.y), 3.5, Color(0, 0, 0, tint.a))
 	if guard > 0 or drop > 0:
@@ -721,9 +778,8 @@ func _draw_glow() -> void:
 	else:
 		return
 	for layer in [[14.0, 0.12], [9.0, 0.22], [5.0, 0.55]]:
-		for oval in _ovals():
-			var grown: Vector2 = oval[1] + Vector2.ONE * layer[0]
-			draw_colored_polygon(_oval_points([oval[0], grown, oval[2]]), Color(glow, layer[1]))
+		for points in _outline(layer[0]):
+			draw_colored_polygon(points, Color(glow, layer[1]))
 
 
 func _draw_parry_text() -> void:

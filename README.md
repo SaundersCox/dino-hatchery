@@ -1,6 +1,6 @@
 # Dino Hatchery
 
-A local 1v1 2D platform fighter made with [Godot 4.4](https://godotengine.org/download).
+A 2D dinosaur platform game, played solo or online with a friend, made with [Godot 4.4](https://godotengine.org/download).
 
 ## Play
 
@@ -8,15 +8,15 @@ Open Godot, import `project.godot` and press F5.
 
 ## Modes
 
-- **Solo:** side-scroll through the areas, reflecting lasers. A reflect scores 100, or 200 if you jump out of the shield; any other parry you jump out of scores 200; and each enemy defeated scores 100.
+- **Solo:** side-scroll through the areas, reflecting lasers. A reflect scores 100, or 200 if you jump out of the shield; any other parry you jump out of scores 200; and each enemy defeated scores 100. Clearing an area adds 300 and 1 egg.
 - **Co-op:** the same level with a partner, sharing 3 lives. Press **START**, send the invite link, and the game begins when they open it. After a game over, either player can restart.
-- **1v1:** not built yet.
+- **1 v 1:** online, by invite link like co-op. Knock the other dino off 3 times; the more damage they have, the farther they fly. You each start with 2 eggs, a new one appears on the stage every 6 seconds, and you can carry 3. One of three stages is picked at random, and its platforms hold still.
 
 ### Eggs and bosses
 
 - **Left click** (or tap the level on a phone) to toss an egg in an arc to that spot. As in Melee it takes 54 frames and leaves on frame 18, and you are stuck on the ground until it ends.
 - Eggs break on whatever they hit. A shield can reflect or parry one, like a laser.
-- You start with 2 eggs and get 1 more in each new area. An enemy defeated with an egg is worth 50.
+- You start with 2 eggs and get 1 more for each area you clear. An enemy defeated with an egg is worth 50.
 - Every third area is a boss with 5 health (a placeholder for now). Each egg or reflected laser takes 1.
 
 ### How online play works
@@ -33,7 +33,7 @@ The two browsers connect directly to each other (WebRTC). A small server (the Pl
 | Shield / parry | Left Shift | Right bumper |
 | Parry button (shields, then jumps out for you) | E | Y |
 | Drop through a platform | Shield, then tap S | Shield, then down |
-| Toss egg (1v1 only) | F | X |
+| Toss an egg | Left click (tap the level on a phone) | none yet |
 | Restart / menu | R / Esc | Start / Back |
 
 A small arrow under the dino shows when you can fast fall. You can't during the double jump.
@@ -69,9 +69,9 @@ Landing from a dodge costs 10 frames, and then you can act while still sliding.
 
 ## Egg toss
 
-The egg leaves your hand 18 frames into a 54-frame throw, flies in an arc and bursts on contact. Tap for a short, low throw, or hold Toss to throw farther and higher.
+Click or tap where you want the egg. It leaves your hand 18 frames into a 54-frame throw, flies in an arc and breaks on whatever it hits. You're rooted on the ground until the throw ends.
 
-Eggs follow the same rules as lasers: reflected on frames 1-2.
+In 1 v 1 an egg damages and launches the other dino. Eggs follow the same rules as lasers: reflected on frames 1-2 of the shield.
 
 ## Double jump
 

@@ -38,6 +38,7 @@ var game_over := false
 var ui: CanvasLayer
 var menu: Menu
 var level: Level
+var rules            # the Level, or the Versus match: whichever is being played
 var eggs: Eggs
 var net: Net          # the connection to the other player, in co-op
 var session: Rollback
@@ -66,17 +67,12 @@ func _ready() -> void:
 			menu.join(code)
 
 
-# 1v1 comes later.
-func can_start() -> bool:
-	return mode != Mode.VERSUS
-
-
 # Both players are connected: start the level and keep the two in step.
 func start_online() -> void:
-	mode = Mode.COOP
-	stage = 0
+	mode = net.mode
+	stage = net.seed % STAGES.size()
 	start_fight()
-	level.seed = net.seed
+	rules.seed = net.seed
 	for fighter in fighters:
 		fighter.online = true
 		fighter.floor_snap_length = 0.0  # so a rewound frame moves exactly as it first did
@@ -103,18 +99,25 @@ func start_fight() -> void:
 	if mode != Mode.VERSUS:
 		level = Level.new()
 		level.main = self
+		rules = level
 		add_child(level)
 		return
 	var layout: Dictionary = STAGES[stage]
+	# A rewind can't replay a moving platform's push, so they hold still online.
+	var swing: float = 0.0 if net else layout.swing
 	_add_platform(Rect2(190, FLOOR_Y, 900, 40), false)
-	_add_platform(Rect2(300, FLOOR_Y - layout.side, 200, 16), true, layout.swing, 1.0)
+	_add_platform(Rect2(300, FLOOR_Y - layout.side, 200, 16), true, swing, 1.0)
 	_add_platform(Rect2(540, FLOOR_Y - layout.middle, 200, 16), true)
-	_add_platform(Rect2(780, FLOOR_Y - layout.side, 200, 16), true, layout.swing, -1.0)
+	_add_platform(Rect2(780, FLOOR_Y - layout.side, 200, 16), true, swing, -1.0)
 	_add_fighter("p1", COLORS[picks[0]], Vector2(400, 180), 1)
 	_add_fighter("p2", COLORS[picks[1]], Vector2(880, 180), -1)
 	var y := 20 if touch else 640  # keep clear of the thumb buttons
 	hud = [_add_label(Vector2(100, y), 32), _add_label(Vector2(720 if touch else 880, y), 32)]
-	_update_hud()
+	var match_rules := Versus.new()
+	match_rules.main = self
+	rules = match_rules
+	add_child(match_rules)
+	match_rules.present()
 	queue_redraw()
 
 
@@ -202,7 +205,7 @@ func _move_platforms(delta: float) -> void:
 
 # A spot on the screen to toss an egg at.
 func aim(screen: Vector2) -> void:
-	if fighting and level and not game_over:
+	if fighting and rules and not game_over:
 		pending_aim = get_canvas_transform().affine_inverse() * screen
 
 
@@ -221,7 +224,7 @@ func _add_fighter(prefix: String, color: Color, spawn: Vector2, facing: int) -> 
 	fighter.spawn = spawn
 	fighter.position = spawn
 	fighter.facing = facing
-	fighter.can_toss = mode == Mode.VERSUS  # in solo, lasers are your weapon
+	fighter.can_toss = false  # eggs are aimed by click or tap, from a supply
 	add_child(fighter)
 	fighters.append(fighter)
 
@@ -249,43 +252,12 @@ func _physics_process(delta: float) -> void:
 		return
 	if game_over:
 		return
-	if level:
-		fighters[0].toss_at = pending_aim  # the dino acts on it next frame
-		pending_aim = Vector2.INF
-		level.step(delta)
-		return
-	_move_platforms(delta)
-	eggs.step(delta)
-
-	var lost: Array[Fighter] = []
-	for fighter in fighters:
-		if not BLAST_ZONE.has_point(fighter.position):
-			fighter.stocks -= 1
-			lost.append(fighter)
-	for fighter in lost:
-		if fighter.stocks > 0:
-			fighter.respawn()
-	if fighters.any(func(f): return f.stocks <= 0):
-		_end_game()
-	_update_hud()
-
-
-func _end_game() -> void:
-	game_over = true
-	var text := "Draw!"
-	if fighters[0].stocks > 0:
-		text = "Player 1 wins!"
-	elif fighters[1].stocks > 0:
-		text = "Player 2 wins!"
-	banner.text = text + "\nR / Start: rematch      Esc / Back: menu"
-	for fighter in fighters:
-		fighter.set_physics_process(false)
-
-
-func _update_hud() -> void:
-	for i in 2:
-		hud[i].text = "P%d   %d%%   Lives: %d" % [i + 1, fighters[i].damage, maxi(fighters[i].stocks, 0)]
-		hud[i].modulate = fighters[i].color
+	fighters[0].toss_at = pending_aim  # the dino acts on it next frame
+	pending_aim = Vector2.INF
+	rules.step(delta)
+	if game_over and mode == Mode.VERSUS:
+		for fighter in fighters:
+			fighter.set_physics_process(false)
 
 
 func _draw() -> void:
