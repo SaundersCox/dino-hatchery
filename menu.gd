@@ -106,9 +106,9 @@ func _build_help() -> void:
 	var lines := [
 		"Solo: clear each area to scroll on. 3 lives, 100 points per enemy.",
 		"Co-op (invite link) and 1v1: coming soon.",
-		"",
 		"Reflect a laser to defeat whoever fired it: Shield on frame 1 or 2.",
 		"Parry: get hit on your uncovered head while curling up, then jump out.",
+		"Tip: it is much easier if you crouch, shield, then jump fast. Your head rises into high shots.",
 		"To reach an enemy on a platform, reflect from the same platform.",
 		"",
 		"FRAMES AFTER PRESSING SHIELD (60 = 1 second)",

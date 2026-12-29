@@ -41,6 +41,7 @@ Timing follows Yoshi in Melee, in frames at 60 per second.
 - **Frames 3-6:** the shield covers your body. Only hits that miss it can be parried.
 - **Jump out on frames 2-6** to finish the parry. A blocked hit takes the jump away.
 - **After a parry:** you are invincible only until you jump. The attack you parried can't hit you again, but the next one can.
+- **Tip:** a parry is much easier if you crouch first, then shield, then jump quickly, because your head rises into higher shots.
 - **Parry button:** one press shields and jumps out after frame 6. You only time the press.
 - **Frame 7 on:** you're in the egg. Getting out takes 16 frames.
 
