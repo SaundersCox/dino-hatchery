@@ -34,7 +34,7 @@ var frame := 0
 var seed := 0        # decides what the enemies do; shared by both players online
 var built := -1      # the last area whose platforms exist
 var go_shown := -1   # the area whose GO sign has been shown
-var popups: Array[Dictionary] = []  # points floating above a dino
+var popups: Array[Dictionary] = []  # points that ride above a dino, so a jump cannot cover them
 var lasers: Array[Dictionary] = []
 var camera: Camera2D
 var hud: Label
@@ -317,8 +317,7 @@ func _upgrade(dino: Fighter) -> void:
 
 
 func _pop(points: int, dino: Fighter) -> void:
-	popups.append({"pos": dino.position + Vector2(-28, -90), "points": points, "born": frame,
-			"who": main.fighters.find(dino)})
+	popups.append({"points": points, "born": frame, "who": main.fighters.find(dino)})
 
 
 func _show_game_over() -> void:
@@ -341,7 +340,7 @@ func _draw() -> void:
 		var age: float = (frame - popup.born) / float(POPUP_FRAMES)
 		var color := Color.GOLD if popup.points == PARRY_POINTS else Color.CYAN
 		color.a = 1.0 - age * age
-		draw_string(ThemeDB.fallback_font, popup.pos + Vector2(0, -30.0 * age), "+%d" % popup.points,
+		draw_string(ThemeDB.fallback_font, main.fighters[popup.who].position + Vector2(-28, -90.0 - 30.0 * age), "+%d" % popup.points,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 30, color)
 	for rect in main.platforms:
 		draw_rect(rect, Color("8d99ae"))
