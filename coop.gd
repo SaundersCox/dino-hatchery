@@ -43,7 +43,6 @@ func step(delta: float) -> void:
 	var dinos: Array = main.fighters
 	_move_enemies(delta, dinos)
 	_move_seeds(delta, dinos)
-	_attacks(dinos)
 
 	for i in 2:
 		var dino: Fighter = dinos[i]
@@ -134,15 +133,6 @@ func _hurt(i: int, direction: int, projectile := false) -> String:
 		dino.damage = 0.0  # co-op uses hearts, so knockback stays small
 		dino.invulnerable = 1.0
 	return result
-
-
-func _attacks(dinos: Array) -> void:
-	for dino in dinos:
-		if not dino.attack_active():
-			continue
-		for enemy in enemies.duplicate():
-			if dino.hitbox().intersects(Rect2(enemy.pos - Vector2(18, 18), Vector2(36, 36))):
-				enemies.erase(enemy)
 
 
 func _finish(text: String) -> void:

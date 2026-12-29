@@ -10,7 +10,7 @@ Open Godot, import `project.godot`, and press F5.
 |---|---|---|---|
 | Move | A / D | Left / Right | Stick or D-pad |
 | Jump (press again in the air) | W | Up | A |
-| Attack | F | L | X |
+| Toss egg | F | L | X |
 | Crouch | S | Down | Stick or D-pad down |
 | Shield / parry (on the ground) | G | K | Right bumper |
 | Rematch | R | R | Start |
@@ -54,16 +54,22 @@ Press Shield in the air to dodge toward the direction held (Jump counts as up). 
 
 Landing from a dodge costs 10 frames, and then you can act while still sliding.
 
+## Egg toss
+
+The egg leaves your hand 18 frames into a 54-frame throw, flies in an arc and bursts on contact. Tap for a short, low throw, or hold Toss to throw farther and higher.
+
+To parry an egg, crouch, then press Shield as it arrives. A hit on frames 1-6 is parried and you can jump out; on frames 1-2 the egg is thrown back.
+
 ## Double jump
 
 Press Jump again in the air. Like Yoshi's, it follows a set path for 70 frames: a brief dip, a floating rise until frame 54, then a fall.
 
 - **Armor:** while in it (white rim), you take damage but ignore knockback until your opponent has hit you a few times. Stronger hits push you only by the amount over the armor.
-- **Cancel:** attack during it to cut the rise short. This also drops the armor.
+- **Cancel:** toss during it to cut the rise short. This also drops the armor.
 
 ## Co-op: Egg Trail
 
-Choose it on the menu with Jump. Run right together to reach the nest. Headbutt the walkers, and parry the spitters' seeds (frames 1-2) to send them back. Each dino has 3 hearts, and you share 5 lives.
+Choose it on the menu with Jump. Run right together to reach the nest. Toss eggs at the walkers, and parry the spitters' seeds (frames 1-2) to send them back. Each dino has 3 hearts, and you share 5 lives.
 
 ## Versus
 
@@ -71,7 +77,7 @@ Knock your opponent off the stage. The higher their damage %, the farther they f
 
 ## Phones
 
-On a touchscreen, buttons for player 1 appear on screen. Player 2 has no controls there until online play is added.
+On a touchscreen, buttons for player 1 appear on screen. The left pad's halves run left and right, and its rounded bottom crouches, so you can slide from running into a crouch. Slide your thumb from Shield up the curved strip to Jump to jump out of the shield. Player 2 has no controls there until online play is added, so in Versus it tosses eggs at you for practice.
 
 ## Play in a browser
 

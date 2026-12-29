@@ -9,9 +9,12 @@ const MAX_FALL := 900.0
 const JUMP_SPEED := 720.0
 const COYOTE_TIME := 0.08
 const JUMP_BUFFER := 0.10
-const ATTACK_STARTUP := 0.06
-const ATTACK_ACTIVE := 0.10
-const ATTACK_TOTAL := 0.34
+# Egg toss, timed like Melee's: thrown on frame 18 of 54.
+const THROW_TIME := 18.0 / 60.0
+const ATTACK_TOTAL := 54.0 / 60.0
+const MAX_CHARGE := 0.6            # longest you can hold the egg past frame 18
+const SHORT_THROW := Vector2(260, -60)
+const LONG_THROW := Vector2(560, -620)
 # Melee Yoshi timing in frames (60 per second), from theyoshiguide.com.
 const GUARD_ON_FRAMES := 6     # curling up: invincible, and you can jump out
 const REFLECT_FRAMES := 2      # projectiles are sent back on frames 1-2
@@ -65,7 +68,10 @@ var jumps_left := 1
 var coyote := 0.0
 var buffer := 0.0
 var attack_time := -1.0  # below 0 means not attacking
-var has_hit := false
+var egg_to_throw := Vector2.ZERO  # velocity of an egg leaving this frame
+var egg_offset := Vector2.ZERO
+var charge := 0.0                 # seconds the throw has been held
+var aim_at := Vector2.INF         # set for a computer-thrown egg
 var hitstun := 0.0
 var invulnerable := 0.0
 var guard := 0   # frames since the shield started, 0 = not shielding
@@ -101,6 +107,7 @@ func respawn() -> void:
 	velocity = Vector2.ZERO
 	damage = 0.0
 	attack_time = -1.0
+	egg_to_throw = Vector2.ZERO
 	hitstun = 0.0
 	buffer = 0.0
 	jumps_left = 1
@@ -245,13 +252,22 @@ func _control(delta: float) -> void:
 			_double_jump()
 
 	if attack_time >= 0.0:
+		var before := attack_time
 		attack_time += delta
+		if before < THROW_TIME and attack_time >= THROW_TIME:
+			# Holding Toss keeps the egg in hand, building a longer, higher throw.
+			if aim_at == Vector2.INF and charge < MAX_CHARGE and Input.is_action_pressed(prefix + "_attack"):
+				charge += delta
+				attack_time = before
+			else:
+				_release_egg()
 		if attack_time >= ATTACK_TOTAL:
 			attack_time = -1.0
 	elif Input.is_action_just_pressed(prefix + "_attack"):
 		attack_time = 0.0
+		aim_at = Vector2.INF
+		charge = 0.0
 		dj = 0  # double jump cancel: keep the current speed, then fall
-		has_hit = false
 
 
 func _start_jump() -> void:
@@ -366,8 +382,13 @@ func _follow_double_jump() -> void:
 	dj = dj + 1 if dj < DJ_FRAMES else 0
 
 
-func attack_active() -> bool:
-	return attack_time >= ATTACK_STARTUP and attack_time < ATTACK_STARTUP + ATTACK_ACTIVE
+func _release_egg() -> void:
+	egg_offset = Vector2(facing * 24.0, -24.0)
+	var throw := SHORT_THROW.lerp(LONG_THROW, clampf(charge / MAX_CHARGE, 0.0, 1.0))
+	egg_to_throw = Vector2(throw.x * facing, throw.y)
+	if aim_at != Vector2.INF:  # arc that lands on the target in 0.8 seconds
+		var gap := aim_at - (position + egg_offset)
+		egg_to_throw = Vector2(gap.x / 0.8, gap.y / 0.8 - 0.5 * Eggs.GRAVITY * 0.8)
 
 
 # Crouching and jumpsquat squash the dino, hurtbox included.
@@ -399,10 +420,6 @@ func is_hit_by(box: Rect2) -> bool:
 		if not Geometry2D.intersect_polygons(corners, _oval_points(oval)).is_empty():
 			return true
 	return false
-
-
-func hitbox() -> Rect2:
-	return Rect2(position + Vector2(facing * 48.0 - 24.0, -40.0), Vector2(48, 44))
 
 
 # The more damage you have taken, the farther you fly.
@@ -449,10 +466,9 @@ func _draw() -> void:
 	if guard > 0 or drop > 0:
 		_draw_egg()
 	_draw_parry_text()
-	if attack_active():
-		var box := hitbox()
-		box.position -= position
-		draw_rect(box, Color(color, 0.5))
+	if attack_time >= 0.0 and attack_time < THROW_TIME:  # the egg in hand
+		var held := 1.0 + charge / MAX_CHARGE
+		draw_circle(Vector2(facing * 24.0, -24.0), 7.0 * held, Color(1.0, 0.98, 0.9))
 
 
 func _draw_egg() -> void:

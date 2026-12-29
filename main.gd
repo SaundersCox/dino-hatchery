@@ -32,6 +32,8 @@ var banner: Label
 var game_over := false
 var ui: CanvasLayer
 var coop: Coop
+var eggs: Eggs
+var practice_wait := 2.0  # phone practice: seconds until the dino tosses
 var touch := DisplayServer.is_touchscreen_available()
 
 
@@ -54,6 +56,9 @@ func _ready() -> void:
 func start_fight() -> void:
 	fighting = true
 	banner.text = ""
+	eggs = Eggs.new()
+	eggs.main = self
+	add_child(eggs)
 	if STAGES[stage].name.begins_with("Co-op"):
 		coop = Coop.new()
 		coop.main = self
@@ -78,8 +83,10 @@ func _update_menu() -> void:
 		var state := "READY" if ready_players[i] else "choosing"
 		lines.append("Player %d:  < %s >   %s" % [i + 1, COLOR_NAMES[picks[i]], state])
 	lines.append_array(["", "Stage:  " + STAGES[stage].name, "",
-		"Left / Right: color      Jump: mode / stage      Attack: ready",
-		"P1: A D W S, F attack, G shield      P2: arrows, L attack, K shield"])
+		"Left / Right: color      Jump: mode / stage      Toss: ready",
+		"P1: A D W S, F toss, G shield      P2: arrows, L toss, K shield"])
+	if touch:  # keyboard help would only sit under the buttons
+		lines = lines.slice(0, -3) + ["< >: color    JUMP: stage    TOSS: start"]
 	banner.text = "\n".join(lines)
 	queue_redraw()
 
@@ -204,6 +211,7 @@ func _physics_process(delta: float) -> void:
 			get_tree().reload_current_scene()
 		elif not game_over:
 			coop.step(delta)
+			eggs.step(delta)
 		return
 	_move_platforms(delta)
 	if Input.is_action_just_pressed("restart"):
@@ -212,20 +220,9 @@ func _physics_process(delta: float) -> void:
 	if game_over:
 		return
 
-	# Check both hits before applying either, so neither player has priority.
-	var hits: Array = []
-	for i in 2:
-		var attacker := fighters[i]
-		var target := fighters[1 - i]
-		if attacker.attack_active() and not attacker.has_hit and target.invulnerable <= 0.0 \
-				and target.is_hit_by(attacker.hitbox()):
-			hits.append([attacker, target, attacker.facing])
-	for hit in hits:
-		hit[0].has_hit = true
-		if hit[1].receive_hit(hit[2]) == "parry":
-			hit[0].hitstun = 0.4  # the attacker is left open
-			hit[0].attack_time = -1.0
-			hit[0].velocity = Vector2(-hit[2] * 150.0, 0)
+	if touch:
+		_practice_toss(delta)
+	eggs.step(delta)
 
 	var lost: Array[Fighter] = []
 	for fighter in fighters:
@@ -238,6 +235,18 @@ func _physics_process(delta: float) -> void:
 	if fighters.any(func(f): return f.stocks <= 0):
 		_end_game()
 	_update_hud()
+
+
+# Until online play exists, the other dino lobs eggs so you can practice parries.
+func _practice_toss(delta: float) -> void:
+	practice_wait -= delta
+	var dummy := fighters[1]
+	if practice_wait > 0.0 or dummy.attack_time >= 0.0 or dummy.hitstun > 0.0:
+		return
+	practice_wait = 2.5
+	dummy.facing = 1 if fighters[0].position.x > dummy.position.x else -1
+	dummy.aim_at = fighters[0].position
+	dummy.attack_time = 0.0
 
 
 func _end_game() -> void:
