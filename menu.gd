@@ -88,7 +88,7 @@ func _build_help() -> void:
 		])
 	# A timeline from Shield to Jump.
 	var parts := [["SHIELD", 110, Color("555a66")], ["1-2\nREFLECT", 150, Color("0097a7")],
-			["3-6\nPARRY", 280, Color("b58900")], ["JUMP\nhere or earlier", 190, Color("555a66")],
+			["3-6\nPARRY", 280, Color("b58900")], ["JUMP OUT\nby frame 6", 190, Color("555a66")],
 			["7+\nstuck in egg", 270, Color("8a4444")]]
 	var x := 50.0
 	for part in parts:
