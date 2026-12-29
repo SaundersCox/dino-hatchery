@@ -34,6 +34,7 @@ var fighters: Array[Fighter] = []
 var platforms: Array[Rect2] = []
 var bodies: Array[AnimatableBody2D] = []  # same order as platforms
 var hud: Array[Label] = []
+var reported := false  # this game's result has gone to the leaderboards
 var egg_counters: Array = []   # 1 v 1: one of each for each player
 var heart_tallies: Array = []
 var banner: Label
@@ -230,6 +231,34 @@ func _unhandled_input(event: InputEvent) -> void:
 		aim(event.position)
 
 
+func _report() -> void:
+	reported = true
+	Account.of(get_tree()).report(_result())
+
+
+# A solo game left part way still counts.
+func _report_unfinished() -> void:
+	if not session and mode == Mode.SOLO and not reported:
+		_report()
+
+
+# What to tell the leaderboards about this game; nothing against the computer.
+func _result() -> Dictionary:
+	if not session:
+		if mode == Mode.SOLO and level and level.score > 0:
+			return {"mode": "SOLO", "score": level.score}
+		return {}
+	# Both players build the same name for the match, and both must send it.
+	var match_name := "%s-%d-%d" % [net.code, net.seed, session.over_frame]
+	if mode == Mode.COOP:
+		return {"mode": "COOP", "score": level.score, "match": match_name} if level.score > 0 else {}
+	var mine: int = fighters[session.player].stocks
+	var theirs: int = fighters[1 - session.player].stocks
+	if mine == theirs:
+		return {}
+	return {"mode": "VERSUS", "won": mine > theirs, "match": match_name}
+
+
 func _add_fighter(prefix: String, color: Color, spawn: Vector2, facing: int) -> void:
 	var fighter := Fighter.new()
 	fighter.prefix = prefix
@@ -279,13 +308,22 @@ func _physics_process(delta: float) -> void:
 	if not fighting:
 		return  # the menu handles itself
 	if Input.is_action_just_pressed("menu"):
+		_report_unfinished()
 		fighting = false
 		get_tree().reload_current_scene()
 		return
 	if session:
 		session.step()  # "restart" travels with the other inputs
+		# Only once both sides' buttons have arrived is the ending certain.
+		if not game_over:
+			reported = false
+		elif not reported and session.confirmed >= session.over_frame:
+			_report()
 		return
+	if game_over and not reported:
+		_report()
 	if Input.is_action_just_pressed("restart"):
+		_report_unfinished()
 		get_tree().reload_current_scene()
 		return
 	if game_over:

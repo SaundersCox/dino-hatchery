@@ -27,6 +27,7 @@ var silence := 0
 var rewinds := 0
 var mismatches := 0
 var lost := false
+var over_frame := -1   # the frame the current game ended on, or -1
 var sends := 0
 # An input is the buttons in the low byte, then perhaps an aimed egg.
 const AIMED := 1 << 8
@@ -111,6 +112,10 @@ func _advance() -> void:
 			dino._physics_process(STEP)
 		main.rules.advance(STEP)
 	frame += 1
+	if not main.game_over:
+		over_frame = -1
+	elif over_frame < 0 or over_frame > frame:
+		over_frame = frame
 
 
 func save() -> Dictionary:

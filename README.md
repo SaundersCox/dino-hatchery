@@ -23,6 +23,16 @@ Open Godot, import `project.godot` and press F5.
 
 The two browsers connect directly to each other (WebRTC). A small server (the Planatee backend, `/api/game/rooms`) passes the connection details between them under a room code. If they can't connect directly within a few seconds, that server relays the game instead (`/api/game/relay`), which adds some delay. Button presses are packed to a few dozen bytes, and relayed games send them 30 times a second instead of 60. Each side runs the whole game, guesses the partner's buttons and rewinds when a guess was wrong (rollback, `rollback.gd`). Your own presses take effect one frame later. The swinging platforms hold still in co-op.
 
+## Scoreboards
+
+**SIGN IN** on the menu uses a Google account through [Planatee](https://planatee.onrender.com). **SCORES** shows the top ten for each mode, by Planatee username:
+
+- **Solo:** your best score.
+- **Co-op:** the best score of each pair. You and one friend have one record; you and another friend have a different one. Both players need to be signed in.
+- **1 v 1:** wins and losses. Both players need to be signed in; games against the computer don't count.
+
+Sign in before opening an invite link, since signing in leaves the page. Scores are sent by the game itself, so treat the boards as friendly ones.
+
 ## Controls
 
 | Action | Keyboard | Controller |

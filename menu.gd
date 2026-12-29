@@ -14,9 +14,18 @@ var help: Panel
 var help_pages: Array[Control] = []  # how to play, then game modes
 var page_button: Button
 var help_button: Button
+var scores: Scores
+var account: Account
+var account_button: Button
+var account_label: Label
 var lobby: Panel
 var lobby_text: Label
 var copy_button: Button
+
+
+func _exit_tree() -> void:
+	if account and account.changed.is_connected(_show_account):
+		account.changed.disconnect(_show_account)
 
 
 func _ready() -> void:
@@ -41,9 +50,40 @@ func _ready() -> void:
 	var github := _button("GitHub", Vector2(1090, 640), Vector2(160, 56))
 	github.add_theme_font_size_override("font_size", 24)
 	github.pressed.connect(OS.shell_open.bind("https://github.com/SaundersCox/dino-hatchery"))
+	_build_account()
 	_build_lobby()
 	_build_help()
+	scores = Scores.new()
+	scores.menu = self
+	scores.account = account
+	add_child(scores)
 	_refresh()
+
+
+func _build_account() -> void:
+	account = Account.of(get_tree())
+	var board := _button("SCORES", Vector2(30, 640), Vector2(180, 56))
+	board.add_theme_font_size_override("font_size", 24)
+	board.pressed.connect(func():
+		if not help.visible and not lobby.visible:
+			scores.open(main.mode))
+	account_button = _button("SIGN IN", Vector2(225, 640), Vector2(180, 56))
+	account_button.add_theme_font_size_override("font_size", 24)
+	account_button.pressed.connect(func():
+		if account.token.is_empty():
+			account.sign_in()
+		else:
+			account.sign_out())
+	account_button.visible = OS.has_feature("web")
+	account_label = _text("", Vector2(30, 608), 18)
+	account_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	account.changed.connect(_show_account)
+	_show_account()
+
+
+func _show_account() -> void:
+	account_button.text = "SIGN IN" if account.token.is_empty() else "SIGN OUT"
+	account_label.text = "" if account.username.is_empty() else "Signed in as " + account.username
 
 
 func _text(text: String, at: Vector2, size: int) -> Label:
@@ -248,6 +288,8 @@ func change_color(step: int) -> void:
 
 
 func start() -> void:
+	if scores.visible:
+		return
 	if help.visible or lobby.visible:
 		return
 	if main.mode != main.Mode.SOLO:
@@ -259,6 +301,8 @@ func start() -> void:
 
 
 func start_cpu() -> void:
+	if scores.visible:
+		return
 	if help.visible or lobby.visible or main.mode != main.Mode.VERSUS:
 		return
 	main.cpu = true
