@@ -1,14 +1,17 @@
 class_name Net
 extends Node
 
-# Connects two players' browsers directly (WebRTC). A small server only passes
-# the two connection descriptions between them, under a room code.
+# Connects two players' browsers directly (WebRTC). A small server passes the
+# two connection descriptions between them, under a room code. If they can't
+# reach each other directly, the same server relays the game instead.
 signal status(text: String)
 signal connected
 
 const SERVER := "https://planatee.onrender.com"
 const STUN := {"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]}
 const GATHER_SECONDS := 4.0
+const DIRECT_SECONDS := 6.0   # how long to try directly before relaying
+const GIVE_UP_SECONDS := 25.0
 
 static var used_invite := false  # join from the link only once
 
@@ -24,6 +27,10 @@ var description := {}   # our offer or answer, with the ways to reach us
 var gathering := 0.0    # seconds spent collecting those
 var waiting_to_send := false
 var opened := false
+var relay: WebSocketPeer
+var relayed := false    # the game is going through the server
+var waited := 0.0       # seconds since both halves were swapped
+var early: Array = []   # packets that arrived before the game began
 
 
 # The code in an invite link such as ...?join=ABC123, or "".
@@ -77,31 +84,68 @@ func join(room: String, color: int) -> void:
 
 
 func is_open() -> bool:
+	if relayed:
+		return relay != null and relay.get_ready_state() == WebSocketPeer.STATE_OPEN
 	return channel != null and channel.get_ready_state() == WebRTCDataChannel.STATE_OPEN
 
 
 func send(packet: Dictionary) -> void:
-	if is_open():
+	if not is_open():
+		return
+	if relayed:
+		relay.send(var_to_bytes(packet))
+	else:
 		channel.put_packet(var_to_bytes(packet))
 
 
 func receive() -> Array:
+	var packets := early
+	early = []
+	packets.append_array(_read_relay() if relayed else _read_direct())
+	return packets
+
+
+func _read_direct() -> Array:
 	var packets := []
 	if peer:
 		peer.poll()
 	while channel and channel.get_available_packet_count() > 0:
-		# bytes_to_var never creates objects, so a packet can only carry plain data.
-		var packet = bytes_to_var(channel.get_packet())
-		if packet is Dictionary:
-			packets.append(packet)
+		_unpack(channel.get_packet(), packets)
 	return packets
+
+
+func _read_relay() -> Array:
+	var packets := []
+	if relay:
+		relay.poll()
+		while relay.get_available_packet_count() > 0:
+			_unpack(relay.get_packet(), packets)
+	return packets
+
+
+# bytes_to_var never creates objects, so a packet can only carry plain data.
+func _unpack(bytes: PackedByteArray, into: Array) -> void:
+	var packet = bytes_to_var(bytes)
+	if packet is Dictionary:
+		into.append(packet)
 
 
 func close() -> void:
 	if peer:
 		peer.close()
+	if relay:
+		relay.close(1000)
 	peer = null
 	channel = null
+	relay = null
+
+
+# Joins the server's relay, ready in case the direct connection doesn't work.
+func _open_relay() -> void:
+	relay = WebSocketPeer.new()
+	var url := "%s/api/game/relay?code=%s&side=%d" % [SERVER.replace("http", "ws"), code, 0 if hosting else 1]
+	if relay.connect_to_url(url) != OK:
+		relay = null
 
 
 func _make_peer() -> bool:
@@ -136,9 +180,8 @@ func _add_candidates(other: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if not peer:
 		return
-	if not opened:
-		peer.poll()
 	if waiting_to_send:
+		peer.poll()
 		gathering += delta
 		if peer.get_gathering_state() == WebRTCPeerConnection.GATHERING_STATE_COMPLETE \
 				or gathering > GATHER_SECONDS:
@@ -147,12 +190,39 @@ func _process(delta: float) -> void:
 				_open_room()
 			else:
 				_answer()
-	if not opened and is_open():
-		opened = true
-		connected.emit()
-	elif not opened and peer.get_connection_state() == WebRTCPeerConnection.STATE_FAILED:
-		status.emit("Could not connect. Some networks block direct play.")
+	if not opened:
+		_choose_route(delta)
+
+
+# The host picks the route: direct if it opens, otherwise the server. The guest
+# follows whichever one the host's game arrives on.
+func _choose_route(delta: float) -> void:
+	var direct := _read_direct()
+	var through := _read_relay()
+	if relay:
+		waited += delta
+	if hosting and is_open():
+		_start(false, [])
+	elif hosting and relay and relay.get_ready_state() == WebSocketPeer.STATE_OPEN \
+			and (waited > DIRECT_SECONDS or peer.get_connection_state() == WebRTCPeerConnection.STATE_FAILED):
+		_start(true, [])
+	elif not hosting and not direct.is_empty():
+		_start(false, direct)
+	elif not hosting and not through.is_empty():
+		_start(true, through)
+	elif waited > GIVE_UP_SECONDS:
+		status.emit("Could not connect. Try again, or try another network.")
 		close()
+
+
+func _start(through_server: bool, packets: Array) -> void:
+	opened = true
+	relayed = through_server
+	early = packets
+	if not relayed and relay:
+		relay.close(1000)  # "no longer needed": the partner stays connected
+		relay = null
+	connected.emit()
 
 
 func _open_room() -> void:
@@ -177,6 +247,7 @@ func _open_room() -> void:
 			their_color = int(answer.get("color", 0))
 			peer.set_remote_description("answer", answer.sdp)
 			_add_candidates(answer)
+			_open_relay()
 			return
 
 
@@ -185,6 +256,7 @@ func _answer() -> void:
 			{"answer": JSON.stringify(description)})
 	if not reply.is_empty():
 		status.emit("Connecting...")
+		_open_relay()
 
 
 # Returns the server's reply, or {} after reporting what went wrong.
