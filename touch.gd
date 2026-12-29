@@ -6,20 +6,23 @@ extends CanvasLayer
 const PAD_AT := Vector2(170, 560)
 const PAD_RADIUS := 120.0
 const CROUCH_LINE := 55.0  # this far below the middle counts as crouch
-const SHIELD_AT := Vector2(1040, 645)
+const SHIELD_AT := Vector2(1100, 635)
 const SHIELD_RADIUS := 62.0
-const JUMP_AT := Vector2(1185, 505)
-const JUMP_RADIUS := 68.0
-# The curved strip from Shield up to Jump.
-const BRIDGE := [SHIELD_AT, Vector2(1120, 632), Vector2(1166, 588), JUMP_AT]
+# Jump is an oval tucked behind Shield, as tall as Shield is wide, pointing up
+# and away from the screen's corner at 45 degrees.
+const JUMP_AT := Vector2(1012, 547)
+const JUMP_HALF := Vector2(115, 62)  # half length, half width
+const JUMP_ANGLE := PI / 4.0
 const BUTTONS := [
 	# action, label, center, radius
-	["p1_jump", "JUMP", JUMP_AT, JUMP_RADIUS],
-	["p1_attack", "TOSS", Vector2(895, 650), 62.0],
+	["p1_attack", "TOSS", Vector2(880, 658), 58.0],
 	["menu", "MENU", Vector2(1225, 50), 40.0],
 	["restart", "AGAIN", Vector2(1125, 50), 40.0],
 ]
 
+var main
+var toss: Label
+var jump_finger := -1
 var finger := -1     # the finger that started on Shield
 var jumped := false  # it has slid up to Jump
 var pad_finger := -1
@@ -27,13 +30,19 @@ var pad_finger := -1
 
 func _ready() -> void:
 	layer = 2
-	var strip := Line2D.new()
-	strip.points = PackedVector2Array(BRIDGE)
-	strip.width = 74.0
-	strip.default_color = Color(1, 1, 1, 0.1)
-	strip.joint_mode = Line2D.LINE_JOINT_ROUND
-	add_child(strip)
+	var oval := PackedVector2Array()
+	for i in 48:
+		var angle := TAU * i / 48.0
+		oval.append(JUMP_AT + (Vector2(cos(angle), sin(angle)) * JUMP_HALF).rotated(JUMP_ANGLE))
+	_add_shape(oval, Color(1, 1, 1, 0.14))
+	var jump := Label.new()
+	jump.text = "JUMP"
+	jump.add_theme_font_size_override("font_size", 24)
+	jump.position = JUMP_AT + Vector2(-62, -52)
+	add_child(jump)
 	for data in BUTTONS:
+		if data[0] == "p1_attack" and main.mode == main.Mode.SOLO:
+			continue  # no eggs in solo
 		var radius: float = data[3]
 		var button := TouchScreenButton.new()
 		button.action = data[0]
@@ -44,12 +53,14 @@ func _ready() -> void:
 		button.shape_centered = false
 		button.shape_visible = false
 		add_child(button)
-		_add_circle(data[1], data[2], radius)
+		var circle := _add_circle(data[1], data[2], radius)
+		if data[0] == "p1_attack":
+			toss = circle
 	_add_pad()
 	_add_circle("SHIELD", SHIELD_AT, SHIELD_RADIUS)
 
 
-func _add_circle(text: String, center: Vector2, radius: float) -> void:
+func _add_circle(text: String, center: Vector2, radius: float) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 24)
@@ -62,6 +73,18 @@ func _add_circle(text: String, center: Vector2, radius: float) -> void:
 	circle.set_corner_radius_all(int(radius))
 	label.add_theme_stylebox_override("normal", circle)
 	add_child(label)
+	return label
+
+
+# Toss is dim until a parry unlocks it.
+func _process(_delta: float) -> void:
+	if toss and not main.fighters.is_empty():
+		toss.modulate.a = 1.0 if main.fighters[0].attack_window > 0 else 0.35
+
+
+func _on_jump(at: Vector2) -> bool:
+	var local := (at - JUMP_AT).rotated(-JUMP_ANGLE) / JUMP_HALF
+	return local.length() <= 1.0 and at.distance_to(SHIELD_AT) > SHIELD_RADIUS
 
 
 func _add_pad() -> void:
@@ -134,13 +157,19 @@ func _input(event: InputEvent) -> void:
 			finger = event.index
 			jumped = false
 			Input.action_press("p1_shield")
+		elif event.pressed and jump_finger < 0 and _on_jump(event.position):
+			jump_finger = event.index
+			Input.action_press("p1_jump")
+		elif not event.pressed and event.index == jump_finger:
+			jump_finger = -1
+			Input.action_release("p1_jump")
 		elif not event.pressed and event.index == finger:
 			finger = -1
 			Input.action_release("p1_shield")
 			if jumped:
 				Input.action_release("p1_jump")
 	elif event is InputEventScreenDrag and event.index == finger and not jumped:
-		if event.position.distance_to(JUMP_AT) <= JUMP_RADIUS:
+		if _on_jump(event.position):
 			jumped = true
 			Input.action_release("p1_shield")
 			Input.action_press("p1_jump")

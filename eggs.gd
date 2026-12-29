@@ -35,7 +35,7 @@ func step(delta: float) -> void:
 			if egg.age >= LIFE_FRAMES or _touches_stage(egg):
 				egg.burst = 1
 		_hit_dinos(egg)
-		if main.coop:
+		if main.level:
 			_hit_enemies(egg)
 	queue_redraw()
 
@@ -61,8 +61,8 @@ func _touches_stage(egg: Dictionary) -> bool:
 
 func _hit_dinos(egg: Dictionary) -> void:
 	for dino in main.fighters:
-		# No friendly fire in co-op, and your own eggs never hurt you.
-		if main.coop or dino == egg.owner or dino in egg.done or not dino.is_hit_by(_box(egg)):
+		# No friendly fire in the level, and your own eggs never hurt you.
+		if main.level or dino == egg.owner or dino in egg.done or not dino.is_hit_by(_box(egg)):
 			continue
 		var direction := 1 if dino.position.x >= egg.pos.x else -1
 		if egg.burst == 0 and egg.vel.x != 0.0:
@@ -84,9 +84,9 @@ func _hit_dinos(egg: Dictionary) -> void:
 
 
 func _hit_enemies(egg: Dictionary) -> void:
-	for enemy in main.coop.enemies.duplicate():
-		if _box(egg).intersects(Rect2(enemy.pos - Vector2(18, 18), Vector2(36, 36))):
-			main.coop.enemies.erase(enemy)
+	for ranger in main.level.rangers.duplicate():
+		if _box(egg).intersects(main.level.body_of(ranger)):
+			main.level.rangers.erase(ranger)
 			egg.burst = maxi(egg.burst, 1)
 
 

@@ -44,6 +44,8 @@ const SHIELD_DRAIN := 0.28
 const SHIELD_REGEN := 0.07
 const FEET := 37.0        # from the dino's center down
 const WAVELAND_WINDOW := 2  # frames after your feet rise past a platform
+const PARRY_ATTACK_FRAMES := 60  # how long after a parry you may attack
+const FAST_FALL := 1350.0
 const BODY_SIZE := Vector2(34, 70)  # for standing on platforms, not for hits
 
 # The dino, facing right: [center, radii, rotation]. These ovals are both the
@@ -70,6 +72,9 @@ var buffer := 0.0
 var attack_time := -1.0  # below 0 means not attacking
 var egg_to_throw := Vector2.ZERO  # velocity of an egg leaving this frame
 var egg_offset := Vector2.ZERO
+var can_toss := true
+var attack_window := 0             # frames left to attack after a parry
+var fast_falling := false
 var charge := 0.0                 # seconds the throw has been held
 var aim_at := Vector2.INF         # set for a computer-thrown egg
 var hitstun := 0.0
@@ -107,6 +112,8 @@ func respawn() -> void:
 	velocity = Vector2.ZERO
 	damage = 0.0
 	attack_time = -1.0
+	attack_window = 0
+	fast_falling = false
 	egg_to_throw = Vector2.ZERO
 	hitstun = 0.0
 	buffer = 0.0
@@ -129,6 +136,7 @@ func respawn() -> void:
 
 func _physics_process(delta: float) -> void:
 	recent_y = [position.y, recent_y[0], recent_y[1]]
+	attack_window = maxi(attack_window - 1, 0)
 	invulnerable = maxf(invulnerable - delta, 0.0)
 	buffer = maxf(buffer - delta, 0.0)
 	coyote = COYOTE_TIME if is_on_floor() else maxf(coyote - delta, 0.0)
@@ -157,10 +165,16 @@ func _physics_process(delta: float) -> void:
 	dodge_buffer = maxf(dodge_buffer - delta, 0.0)
 	if dj > 0:
 		_follow_double_jump()
+	if can_fast_fall() and Input.is_action_just_pressed(prefix + "_crouch"):
+		fast_falling = true
+	if fast_falling:
+		velocity.y = FAST_FALL
 
 	move_and_slide()
 	if is_on_floor() and dj > 1:
 		dj = 0
+	if is_on_floor():
+		fast_falling = false
 	if is_on_floor() and (dodge > 0 or helpless):
 		_land_from_dodge()
 	if not is_on_floor() or absf(velocity.x) < 1.0:
@@ -172,6 +186,10 @@ func _physics_process(delta: float) -> void:
 
 # Returns true while the shield has control of the dino.
 func _shield(delta: float) -> bool:
+	if attack_window > 0 and Input.is_action_just_pressed(prefix + "_attack"):
+		guard = 0
+		drop = 0
+		return false
 	if drop > 0:
 		drop -= 1
 	elif guard > 0:
@@ -205,6 +223,8 @@ func receive_hit(direction: int, projectile := false) -> String:
 	# Invincible while curling up. Projectiles only bounce back on the first frames.
 	if guard > 0 and guard <= (REFLECT_FRAMES if projectile else GUARD_ON_FRAMES):
 		parry_flash = 30
+		if can_toss:
+			attack_window = PARRY_ATTACK_FRAMES
 		return "parry"
 	if guard > 0:
 		shield_health = maxf(shield_health - 9.0, 0.01)
@@ -263,7 +283,8 @@ func _control(delta: float) -> void:
 				_release_egg()
 		if attack_time >= ATTACK_TOTAL:
 			attack_time = -1.0
-	elif Input.is_action_just_pressed(prefix + "_attack"):
+	elif attack_window > 0 and Input.is_action_just_pressed(prefix + "_attack"):
+		attack_window = 0  # one attack for each parry
 		attack_time = 0.0
 		aim_at = Vector2.INF
 		charge = 0.0
@@ -297,6 +318,7 @@ func _start_air_dodge() -> void:
 	var waveland := dj > 1 and velocity.y < 0.0 and aim.x != 0.0 and aim.y == 0.0
 	dodge = 1
 	dodge_buffer = 0.0
+	fast_falling = false
 	buffer = 0.0
 	dj = 0
 	attack_time = -1.0
@@ -359,7 +381,14 @@ func _land_from_dodge() -> void:
 	jumps_left = 1
 
 
+# From the top of a jump onward. Not during the double jump's set path.
+func can_fast_fall() -> bool:
+	return not is_on_floor() and velocity.y >= 0.0 and dj == 0 and dodge == 0 \
+			and hitstun <= 0.0 and not fast_falling
+
+
 func _double_jump() -> void:
+	fast_falling = false
 	dj = 1
 	buffer = 0.0
 	# Full sideways speed at once, in whichever direction is held.
@@ -466,6 +495,11 @@ func _draw() -> void:
 	if guard > 0 or drop > 0:
 		_draw_egg()
 	_draw_parry_text()
+	if can_fast_fall():  # tap Down now
+		draw_polyline(PackedVector2Array([Vector2(-12, 44), Vector2(0, 54), Vector2(12, 44)]), Color.WHITE, 5.0)
+	if attack_window > 0:  # an egg is ready
+		draw_circle(Vector2(0, -60), 8.0, Color(1.0, 0.98, 0.9))
+		draw_circle(Vector2(3, -62), 3.0, color)
 	if attack_time >= 0.0 and attack_time < THROW_TIME:  # the egg in hand
 		var held := 1.0 + charge / MAX_CHARGE
 		draw_circle(Vector2(facing * 24.0, -24.0), 7.0 * held, Color(1.0, 0.98, 0.9))

@@ -3,25 +3,26 @@ extends Node2D
 # Area a fighter must stay inside to avoid losing a life.
 const BLAST_ZONE := Rect2(-150, -250, 1580, 1100)
 
+enum Mode { SOLO, COOP, VERSUS }
+
 const COLOR_NAMES := ["Light Green", "Light Red", "Light Blue", "Yellow", "Pink"]
 const COLORS := [Color("90ee90"), Color("ff7b7b"), Color("add8e6"), Color("ffe45c"), Color("ffb6d9")]
 const FLOOR_Y := 540.0
-# Heights are measured up from the main platform. "swing" is how far the left
-# and right platforms travel up and down.
+# 1v1 stages. Heights are measured up from the main platform. "swing" is how far
+# the left and right platforms travel up and down.
 const STAGES := [
 	{"name": "Low Nest", "side": 100.0, "middle": 200.0, "swing": 0.0},
 	{"name": "High Nest", "side": 200.0, "middle": 310.0, "swing": 0.0},
 	{"name": "Seesaw", "side": 150.0, "middle": 255.0, "swing": 60.0},
-	{"name": "Co-op: Egg Trail"},
 ]
 const SWING_SECONDS := 5.0
 
 # Static, so the choices survive a rematch.
+static var mode := Mode.SOLO
 static var picks := [0, 2]
 static var stage := 0
 static var fighting := false
 
-var ready_players := [false, false]
 var one_ways: Array[int] = []  # platforms you can jump up through
 var movers: Array = []  # [body, rect index, base y, direction]
 var clock := 0.0
@@ -31,38 +32,49 @@ var hud: Array[Label] = []
 var banner: Label
 var game_over := false
 var ui: CanvasLayer
-var coop: Coop
+var menu: Menu
+var level: Level
 var eggs: Eggs
-var practice_wait := 2.0  # phone practice: seconds until the dino tosses
 var touch := DisplayServer.is_touchscreen_available()
 
 
 func _ready() -> void:
-	process_physics_priority = 10  # resolve hits after both fighters move
+	process_physics_priority = 10  # resolve hits after the dinos move
 	_setup_input()
-	if touch:
-		add_child(TouchControls.new())
-	ui = CanvasLayer.new()  # text stays put when the co-op camera scrolls
+	ui = CanvasLayer.new()  # text stays put when the camera scrolls
 	add_child(ui)
-	banner = _add_label(Vector2(0, 40), 36)
-	banner.size = Vector2(1280, 600)
+	banner = _add_label(Vector2(0, 90), 36)
+	banner.size = Vector2(1280, 200)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if fighting:
 		start_fight()
 	else:
-		_update_menu()
+		menu = Menu.new()
+		menu.main = self
+		add_child(menu)
+
+
+# Solo is the only mode that can be played until online play exists.
+func can_start() -> bool:
+	return mode == Mode.SOLO
 
 
 func start_fight() -> void:
 	fighting = true
-	banner.text = ""
+	if menu:
+		menu.queue_free()
+		menu = null
+	if touch:
+		var controls := TouchControls.new()
+		controls.main = self
+		add_child(controls)
 	eggs = Eggs.new()
 	eggs.main = self
 	add_child(eggs)
-	if STAGES[stage].name.begins_with("Co-op"):
-		coop = Coop.new()
-		coop.main = self
-		add_child(coop)
+	if mode == Mode.SOLO:
+		level = Level.new()
+		level.main = self
+		add_child(level)
 		return
 	var layout: Dictionary = STAGES[stage]
 	_add_platform(Rect2(190, FLOOR_Y, 900, 40), false)
@@ -75,43 +87,6 @@ func start_fight() -> void:
 	hud = [_add_label(Vector2(100, y), 32), _add_label(Vector2(720 if touch else 880, y), 32)]
 	_update_hud()
 	queue_redraw()
-
-
-func _update_menu() -> void:
-	var lines := ["DINO HATCHERY", ""]
-	for i in 2:
-		var state := "READY" if ready_players[i] else "choosing"
-		lines.append("Player %d:  < %s >   %s" % [i + 1, COLOR_NAMES[picks[i]], state])
-	lines.append_array(["", "Stage:  " + STAGES[stage].name, "",
-		"Left / Right: color      Jump: mode / stage      Toss: ready",
-		"P1: A D W S, F toss, G shield      P2: arrows, L toss, K shield"])
-	if touch:  # keyboard help would only sit under the buttons
-		lines = lines.slice(0, -3) + ["< >: color    JUMP: stage    TOSS: start"]
-	banner.text = "\n".join(lines)
-	queue_redraw()
-
-
-func _menu_input() -> void:
-	if touch:
-		ready_players[1] = true  # one phone, one player, until online play exists
-	for i in 2:
-		var prefix := "p%d" % (i + 1)
-		if Input.is_action_just_pressed(prefix + "_attack"):
-			ready_players[i] = not ready_players[i]
-		if ready_players[i]:
-			continue
-		var step := int(Input.is_action_just_pressed(prefix + "_right")) \
-				- int(Input.is_action_just_pressed(prefix + "_left"))
-		if step != 0:
-			picks[i] = posmod(picks[i] + step, COLORS.size())
-			if picks[i] == picks[1 - i]:  # no two dinos the same color
-				picks[i] = posmod(picks[i] + step, COLORS.size())
-		if Input.is_action_just_pressed(prefix + "_jump"):
-			stage = (stage + 1) % STAGES.size()
-	if ready_players[0] and ready_players[1]:
-		start_fight()
-	else:
-		_update_menu()
 
 
 func _setup_input() -> void:
@@ -186,6 +161,7 @@ func _add_fighter(prefix: String, color: Color, spawn: Vector2, facing: int) -> 
 	fighter.spawn = spawn
 	fighter.position = spawn
 	fighter.facing = facing
+	fighter.can_toss = mode != Mode.SOLO  # in solo, lasers are your weapon
 	add_child(fighter)
 	fighters.append(fighter)
 
@@ -199,29 +175,21 @@ func _add_label(at: Vector2, font_size: int) -> Label:
 
 
 func _physics_process(delta: float) -> void:
+	if not fighting:
+		return  # the menu handles itself
 	if Input.is_action_just_pressed("menu"):
 		fighting = false
 		get_tree().reload_current_scene()
 		return
-	if not fighting:
-		_menu_input()
-		return
-	if coop:
-		if Input.is_action_just_pressed("restart"):
-			get_tree().reload_current_scene()
-		elif not game_over:
-			coop.step(delta)
-			eggs.step(delta)
-		return
-	_move_platforms(delta)
 	if Input.is_action_just_pressed("restart"):
 		get_tree().reload_current_scene()
 		return
 	if game_over:
 		return
-
-	if touch:
-		_practice_toss(delta)
+	if level:
+		level.step(delta)
+		return
+	_move_platforms(delta)
 	eggs.step(delta)
 
 	var lost: Array[Fighter] = []
@@ -235,18 +203,6 @@ func _physics_process(delta: float) -> void:
 	if fighters.any(func(f): return f.stocks <= 0):
 		_end_game()
 	_update_hud()
-
-
-# Until online play exists, the other dino lobs eggs so you can practice parries.
-func _practice_toss(delta: float) -> void:
-	practice_wait -= delta
-	var dummy := fighters[1]
-	if practice_wait > 0.0 or dummy.attack_time >= 0.0 or dummy.hitstun > 0.0:
-		return
-	practice_wait = 2.5
-	dummy.facing = 1 if fighters[0].position.x > dummy.position.x else -1
-	dummy.aim_at = fighters[0].position
-	dummy.attack_time = 0.0
 
 
 func _end_game() -> void:

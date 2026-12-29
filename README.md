@@ -4,21 +4,28 @@ A local 1v1 2D platform fighter made with [Godot 4.4](https://godotengine.org/do
 
 ## Play
 
-Open Godot, import `project.godot`, and press F5.
+Open Godot, import `project.godot` and press F5.
 
-| Action | Player 1 | Player 2 | Controller |
-|---|---|---|---|
-| Move | A / D | Left / Right | Stick or D-pad |
-| Jump (press again in the air) | W | Up | A |
-| Toss egg | F | L | X |
-| Crouch | S | Down | Stick or D-pad down |
-| Shield / parry (on the ground) | G | K | Right bumper |
-| Rematch | R | R | Start |
-| Menu | Esc | Esc | Back |
+## Modes
 
-On the menu, use Left / Right to pick your color, Jump to change the stage and Attack to ready up.
+- **Solo:** a side-scroller. Each area has two enemies, one on the floor and one on a platform. Defeat both to scroll to the next area. 3 lives, 100 points per enemy.
+- **Co-op:** online play with an invite link, coming soon.
+- **1v1:** coming later.
 
-Stages: **Low Nest** (platforms near the ground), **High Nest** (platforms high up) and **Seesaw** (medium height, with the side platforms taking turns going up and down).
+**Parrying is your only weapon in solo.** The enemies fire lasers: a standing shot, or a short hop with two shots. Shield on time and a power shield (frames 1-2) sends the laser back and defeats whoever fired it. A parry on frames 3-6 only protects you.
+
+## Controls
+
+| Action | Keyboard | Controller |
+|---|---|---|
+| Run | A / D | Stick or D-pad |
+| Jump (again in the air) | W | A |
+| Crouch, or fast fall while falling | S | Stick or D-pad down |
+| Shield / parry | G | Right bumper |
+| Toss egg (1v1 only) | F | X |
+| Restart / menu | R / Esc | Start / Back |
+
+A small arrow under the dino shows when you can fast fall. You can't during the double jump.
 
 ## Crouch, shield and parry
 
@@ -67,17 +74,9 @@ Press Jump again in the air. Like Yoshi's, it follows a set path for 70 frames: 
 - **Armor:** while in it (white rim), you take damage but ignore knockback until your opponent has hit you a few times. Stronger hits push you only by the amount over the armor.
 - **Cancel:** toss during it to cut the rise short. This also drops the armor.
 
-## Co-op: Egg Trail
-
-Choose it on the menu with Jump. Run right together to reach the nest. Toss eggs at the walkers, and parry the spitters' seeds (frames 1-2) to send them back. Each dino has 3 hearts, and you share 5 lives.
-
-## Versus
-
-Knock your opponent off the stage. The higher their damage %, the farther they fly. Each player has 3 lives.
-
 ## Phones
 
-On a touchscreen, buttons for player 1 appear on screen. The left pad's halves run left and right, and its rounded bottom crouches, so you can slide from running into a crouch. Slide your thumb from Shield up the curved strip to Jump to jump out of the shield. Player 2 has no controls there until online play is added, so in Versus it tosses eggs at you for practice.
+The left pad's halves run, and its rounded bottom crouches or fast falls. Jump is the oval behind Shield: tap it, or slide from Shield into it.
 
 ## Play in a browser
 

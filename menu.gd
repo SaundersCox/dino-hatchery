@@ -1,0 +1,170 @@
+class_name Menu
+extends CanvasLayer
+
+# Mode select, dino color and the help panel.
+const MODE_NAMES := ["SOLO", "CO-OP", "1V1"]
+
+var main
+var mode_buttons: Array[Button] = []
+var color_label: Label
+var info: Label
+var start_button: Button
+var help: Panel
+var help_button: Button
+
+
+func _ready() -> void:
+	_text("DINO HATCHERY", Vector2(0, 30), 52)
+	for i in MODE_NAMES.size():
+		var button := _button(MODE_NAMES[i], Vector2(250 + i * 230, 130), Vector2(210, 80))
+		button.pressed.connect(choose_mode.bind(i))
+		mode_buttons.append(button)
+	mode_buttons[2].disabled = true  # 1v1 comes later
+	help_button = _button("?", Vector2(960, 130), Vector2(80, 80))
+	help_button.pressed.connect(toggle_help)
+	info = _text("", Vector2(0, 250), 30)
+	_button("<", Vector2(380, 390), Vector2(80, 70)).pressed.connect(change_color.bind(-1))
+	_button(">", Vector2(820, 390), Vector2(80, 70)).pressed.connect(change_color.bind(1))
+	color_label = _text("", Vector2(0, 403), 32)
+	start_button = _button("START", Vector2(490, 520), Vector2(300, 100))
+	start_button.pressed.connect(start)
+	_build_help()
+	_refresh()
+
+
+func _text(text: String, at: Vector2, size: int) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.position = at
+	label.size = Vector2(1280, size * 1.5)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", size)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(label)
+	return label
+
+
+func _button(text: String, at: Vector2, size: Vector2) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.position = at
+	button.size = size
+	button.focus_mode = Control.FOCUS_NONE  # keys are handled below
+	button.add_theme_font_size_override("font_size", 34)
+	add_child(button)
+	return button
+
+
+func _build_help() -> void:
+	help = Panel.new()
+	help.position = Vector2(90, 60)
+	help.size = Vector2(1100, 600)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.1, 0.1, 0.12, 0.98)
+	help.add_theme_stylebox_override("panel", back)
+	var lines := [
+		"Solo: clear each area to scroll on. 3 lives, 100 points per enemy.",
+		"Co-op (invite link) and 1v1: coming soon.",
+		"",
+		"Parrying is your only weapon. Press Shield just as a laser arrives:",
+		"a power shield reflects it and defeats whoever fired it.",
+		"To reach an enemy on a platform, reflect from the same platform.",
+		"",
+		"THE WINDOW, from pressing Shield (60 frames = 1 second)",
+		"",
+		"",
+		"",
+		"",
+	]
+	if main.touch:
+		lines.append_array([
+			"Left pad: run; its bottom crouches or fast falls.",
+			"Jump: tap the oval, or slide into it from Shield.",
+		])
+	else:
+		lines.append_array([
+			"A / D run    W jump    S crouch, fast fall    G shield",
+			"R restart    Esc menu    1 2 mode    H help    Enter start",
+		])
+	# A timeline from Shield to Jump.
+	var parts := [["SHIELD", 110, Color("555a66")], ["1-2\nREFLECT", 150, Color("0097a7")],
+			["3-6\nPARRY", 280, Color("b58900")], ["JUMP\nhere or earlier", 190, Color("555a66")],
+			["7+\nstuck in egg", 270, Color("8a4444")]]
+	var x := 50.0
+	for part in parts:
+		var block := Label.new()
+		block.text = part[0]
+		block.position = Vector2(x, 320)
+		block.size = Vector2(part[1] - 6, 90)
+		block.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		block.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		block.add_theme_font_size_override("font_size", 22)
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = part[2]
+		block.add_theme_stylebox_override("normal", fill)
+		help.add_child(block)
+		x += part[1]
+	var text := Label.new()
+	text.text = "\n".join(lines)
+	text.position = Vector2(40, 25)
+	text.add_theme_font_size_override("font_size", 25)
+	help.add_child(text)
+	var close := Button.new()
+	close.text = "CLOSE"
+	close.position = Vector2(910, 510)
+	close.size = Vector2(160, 70)
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(toggle_help)
+	help.add_child(close)
+	help.visible = false
+	add_child(help)
+
+
+func toggle_help() -> void:
+	help.visible = not help.visible
+
+
+func choose_mode(index: int) -> void:
+	if mode_buttons[index].disabled:
+		return
+	main.mode = index
+	_refresh()
+
+
+func change_color(step: int) -> void:
+	main.picks[0] = posmod(main.picks[0] + step, main.COLORS.size())
+	_refresh()
+
+
+func start() -> void:
+	if main.can_start() and not help.visible:
+		main.start_fight.call_deferred()
+
+
+func _refresh() -> void:
+	for i in mode_buttons.size():
+		mode_buttons[i].modulate = Color("ffe45c") if i == main.mode else Color.WHITE
+	info.text = [
+		"Side-scroller: reflect the lasers to defeat the enemies.",
+		"Invite a friend to the level.\nComing soon: online play isn't built yet.",
+		"1v1 stages: Low Nest, High Nest, Seesaw.\nComing soon: online play isn't built yet.",
+	][main.mode]
+	color_label.text = main.COLOR_NAMES[main.picks[0]]
+	color_label.modulate = main.COLORS[main.picks[0]]
+	start_button.disabled = not main.can_start()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event.pressed or event.echo:
+		return
+	match event.physical_keycode:
+		KEY_1, KEY_2, KEY_3:
+			choose_mode(event.physical_keycode - KEY_1)
+		KEY_H:
+			toggle_help()
+		KEY_A:
+			change_color(-1)
+		KEY_D:
+			change_color(1)
+		KEY_ENTER, KEY_F:
+			start()
