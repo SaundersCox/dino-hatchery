@@ -5,7 +5,10 @@ extends Node2D
 # area uses one of the stage layouts. Defeat both enemies to move on.
 # The only way to defeat one is to reflect its laser back.
 const AREA := 1280.0
-const POINTS := 100
+const POINTS := 100          # for each enemy defeated
+const REFLECT_POINTS := 100
+const PARRY_POINTS := 200    # for jumping out of a parry
+const POPUP_FRAMES := 45
 const LASER_SPEED := 900.0
 # The first area only has short hop lasers, high enough to duck under. After it,
 # doubles join in: a hop shot, then a standing shot. The gap starts long and
@@ -31,6 +34,7 @@ var frame := 0
 var seed := 0        # decides what the enemies do; shared by both players online
 var built := -1      # the last area whose platforms exist
 var go_shown := -1   # the area whose GO sign has been shown
+var popups: Array[Dictionary] = []  # points floating above a dino
 var lasers: Array[Dictionary] = []
 var camera: Camera2D
 var hud: Label
@@ -107,6 +111,11 @@ func step(delta: float) -> void:
 func advance(delta: float) -> void:
 	frame += 1
 	main._move_platforms(delta)
+	for dino in main.fighters:
+		if dino.parry_done:
+			dino.parry_done = false
+			_award(PARRY_POINTS, dino)
+	popups.assign(popups.filter(func(popup): return frame - popup.born < POPUP_FRAMES))
 	_move_enemies()
 	_move_lasers(delta)
 
@@ -156,6 +165,7 @@ func restart() -> void:
 	cleared = false
 	go_shown = -1
 	lasers.clear()
+	popups.clear()
 	waiting.clear()
 	enemies = _make_enemies(0)
 	camera.position.x = AREA / 2.0
@@ -169,7 +179,8 @@ func restart() -> void:
 func save_state() -> Dictionary:
 	return {"frame": frame, "lives": lives, "score": score, "area": area, "cleared": cleared,
 			"enemies": enemies.duplicate(true), "waiting": waiting.duplicate(true),
-			"lasers": lasers.duplicate(true), "camera": camera.position.x, "over": main.game_over}
+			"lasers": lasers.duplicate(true), "popups": popups.duplicate(true),
+			"camera": camera.position.x, "over": main.game_over}
 
 
 func load_state(state: Dictionary) -> void:
@@ -182,6 +193,7 @@ func load_state(state: Dictionary) -> void:
 	enemies.assign(state.enemies.duplicate(true))
 	waiting.assign(state.waiting.duplicate(true))
 	lasers.assign(state.lasers.duplicate(true))
+	popups.assign(state.popups.duplicate(true))
 	camera.position.x = state.camera
 	main.game_over = state.over
 
@@ -277,6 +289,7 @@ func _move_lasers(delta: float) -> void:
 				if result == "reflect":
 					laser.dir *= -1  # a power shield sends it back
 					laser.friendly = true
+					_award(REFLECT_POINTS, dino)
 				elif result != "miss":
 					gone = true
 					if result == "hit" or result == "armor":
@@ -285,6 +298,11 @@ func _move_lasers(delta: float) -> void:
 						dino.invulnerable = 1.5
 		if gone:
 			lasers.erase(laser)
+
+
+func _award(points: int, dino: Fighter) -> void:
+	score += points
+	popups.append({"pos": dino.position + Vector2(-28, -90), "points": points, "born": frame})
 
 
 func _show_game_over() -> void:
@@ -303,6 +321,12 @@ func _update_hud() -> void:
 
 
 func _draw() -> void:
+	for popup in popups:
+		var age: float = (frame - popup.born) / float(POPUP_FRAMES)
+		var color := Color.GOLD if popup.points == PARRY_POINTS else Color.CYAN
+		color.a = 1.0 - age * age
+		draw_string(ThemeDB.fallback_font, popup.pos + Vector2(0, -30.0 * age), "+%d" % popup.points,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 30, color)
 	for rect in main.platforms:
 		draw_rect(rect, Color("8d99ae"))
 	for enemy in enemies + waiting:

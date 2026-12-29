@@ -88,6 +88,7 @@ const STATE := ["position", "velocity", "facing", "jumps_left", "coyote", "buffe
 		"dodge_buffer", "helpless", "land_lag", "sliding", "recent_y", "waveland_open",
 		"parry_flash", "dj", "squat", "crouch", "shield_health", "damage", "buttons", "last_buttons"]
 
+var parry_done := false  # a parry just completed; the level scores it and clears this
 var online := false  # reads "buttons" instead of the keyboard
 var buttons := 0
 var last_buttons := 0
@@ -289,6 +290,7 @@ func _shield(delta: float) -> bool:
 			if parried:
 				parried = false
 				parry_flash = 30
+				parry_done = true
 				if can_toss:
 					attack_window = PARRY_ATTACK_FRAMES
 			_start_jump()
