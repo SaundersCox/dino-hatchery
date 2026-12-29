@@ -78,7 +78,7 @@ func _hit_dinos(egg: Dictionary) -> void:
 		if result == "miss":
 			continue
 		egg.done.append(i)  # one egg only hits each dino once
-		if result == "hit":
+		if result == "hit" or result == "armor":  # armor stops the knockback, not the loss
 			main.rules.hurt(dino)
 		if egg.burst > 0:
 			continue

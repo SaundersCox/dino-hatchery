@@ -77,7 +77,7 @@ In 1 v 1 an egg knocks the other dino back and takes a heart. Eggs follow the sa
 
 Press Jump again in the air. Like Yoshi's, it follows a set path for 70 frames: a brief dip, a floating rise until frame 54, then a fall.
 
-- **Armor:** while in it (white rim), a hit does nothing to you: no knockback, and no heart lost in 1 v 1.
+- **Armor:** while in it (white rim), a hit still costs a heart, but doesn't knock you back.
 - **Cancel:** toss during it to cut the rise short. This also drops the armor.
 
 ## Phones
