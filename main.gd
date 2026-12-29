@@ -91,6 +91,14 @@ func start_fight() -> void:
 	queue_redraw()
 
 
+# Shield is bound to the left Shift. Should a browser report its release without
+# saying which side, let go anyway so the shield can't stay stuck on.
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.physical_keycode == KEY_SHIFT \
+			and not event.pressed and event.location == KEY_LOCATION_UNSPECIFIED:
+		Input.action_release("p1_shield")
+
+
 func _setup_input() -> void:
 	_bind("p1_left", [KEY_A], 0, JOY_BUTTON_DPAD_LEFT, -1.0)
 	_bind("p1_right", [KEY_D], 0, JOY_BUTTON_DPAD_RIGHT, 1.0)

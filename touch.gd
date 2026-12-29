@@ -145,8 +145,30 @@ func _release_pad() -> void:
 		_hold(action, false)
 
 
+# MENU or AGAIN can remove these controls while a thumb is still down.
+func _exit_tree() -> void:
+	for action in ["p1_shield", "p1_jump", "p1_left", "p1_right", "p1_crouch"]:
+		_hold(action, false)
+
+
+# A new touch with a finger's number means its release never arrived.
+func _forget(index: int) -> void:
+	if index == finger:
+		finger = -1
+		Input.action_release("p1_shield")
+		if jumped:
+			Input.action_release("p1_jump")
+	if index == jump_finger:
+		jump_finger = -1
+		Input.action_release("p1_jump")
+	if index == pad_finger:
+		_release_pad()
+
+
 # Shield is handled by hand so one thumb can hold it and then slide into Jump.
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and event.pressed:
+		_forget(event.index)
 	if event is InputEventScreenTouch and event.pressed and pad_finger < 0 \
 			and event.position.distance_to(PAD_AT) <= PAD_RADIUS + 30.0:
 		pad_finger = event.index
