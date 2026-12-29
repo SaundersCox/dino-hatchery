@@ -22,6 +22,7 @@ static var stage := 0
 static var fighting := false
 
 var ready_players := [false, false]
+var one_ways: Array[int] = []  # platforms you can jump up through
 var movers: Array = []  # [body, rect index, base y, direction]
 var clock := 0.0
 var fighters: Array[Fighter] = []
@@ -149,6 +150,8 @@ func _add_platform(rect: Rect2, one_way: bool, swing := 0.0, direction := 0.0) -
 	body.add_child(shape)
 	add_child(body)
 	platforms.append(rect)
+	if one_way:
+		one_ways.append(platforms.size() - 1)
 	if swing > 0.0:
 		movers.append([body, platforms.size() - 1, body.position.y, swing * direction])
 

@@ -28,9 +28,20 @@ const DJ_PEAK_FRAME := 54
 const DJ_SPEED := 420.0    # upward speed as the rise starts
 const DJ_DIP_SPEED := 60.0
 const ARMOR := 600.0       # knockback absorbed, in this game's units
+# Air dodge (Shield in the air). Landing from one is a waveland or wavedash.
+const DODGE_SPEED := 900.0
+const DODGE_DECAY := 0.9      # per frame
+const DODGE_FRAMES := 30      # then gravity returns and you are helpless
+const DODGE_SAFE := [4, 29]   # intangible on these frames
+const DODGE_LAND_LAG := 10
+const DODGE_BUFFER := 0.08    # so Shield pressed late in jumpsquat still works
+const SLIDE_FRICTION := 2200.0
 const SHIELD_MAX := 60.0
 const SHIELD_DRAIN := 0.28
 const SHIELD_REGEN := 0.07
+const FEET := 37.0        # from the dino's center down
+const SNAP_ABOVE := 14.0  # how close to a platform a flat dodge must be
+const SNAP_BELOW := 10.0
 const BODY_SIZE := Vector2(34, 70)  # for standing on platforms, not for hits
 
 # The dino, facing right: [center, radii, rotation]. These ovals are both the
@@ -60,6 +71,12 @@ var hitstun := 0.0
 var invulnerable := 0.0
 var guard := 0   # frames since the shield started, 0 = not shielding
 var drop := 0    # frames left while the egg opens
+var dodge := 0       # frame of the air dodge, 0 = not dodging
+var dodge_velocity := Vector2.ZERO
+var dodge_buffer := 0.0
+var helpless := false  # after an air dodge, until you land
+var land_lag := 0
+var sliding := false
 var dj := 0     # frame of the double jump, 0 = not in one
 var squat := 0   # frames into the jumpsquat, 0 = not jumping
 var crouch := 0.0  # how far ducked, 0 to 1
@@ -92,6 +109,11 @@ func respawn() -> void:
 	squat = 0
 	crouch = 0.0
 	dj = 0
+	dodge = 0
+	dodge_buffer = 0.0
+	helpless = false
+	land_lag = 0
+	sliding = false
 
 
 func _physics_process(delta: float) -> void:
@@ -102,17 +124,35 @@ func _physics_process(delta: float) -> void:
 		jumps_left = 1
 	velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL if hitstun <= 0.0 else 2000.0)
 
+	if Input.is_action_just_pressed(prefix + "_shield") and (squat > 0 or not is_on_floor()):
+		dodge_buffer = DODGE_BUFFER
 	if hitstun > 0.0:
+		dodge_buffer = 0.0
 		hitstun -= delta
 		velocity.x = move_toward(velocity.x, 0.0, 500.0 * delta)
+	elif dodge > 0:
+		_air_dodge()
+	elif land_lag > 0:
+		land_lag -= 1
+		velocity.x = move_toward(velocity.x, 0.0, SLIDE_FRICTION * delta)
+	elif helpless:
+		var drift := Input.get_axis(prefix + "_left", prefix + "_right")
+		velocity.x = move_toward(velocity.x, drift * SPEED * 0.6, AIR_ACCEL * 0.5 * delta)
+	elif dodge_buffer > 0.0 and squat == 0 and not is_on_floor():
+		_start_air_dodge()
 	else:
 		_control(delta)
+	dodge_buffer = maxf(dodge_buffer - delta, 0.0)
 	if dj > 0:
 		_follow_double_jump()
 
 	move_and_slide()
 	if is_on_floor() and dj > 1:
 		dj = 0
+	if is_on_floor() and (dodge > 0 or helpless):
+		_land_from_dodge()
+	if not is_on_floor() or absf(velocity.x) < 1.0:
+		sliding = false
 	queue_redraw()
 
 
@@ -140,13 +180,13 @@ func _shield(delta: float) -> bool:
 	else:
 		shield_health = minf(shield_health + SHIELD_REGEN, SHIELD_MAX)
 		return false
-	velocity.x = move_toward(velocity.x, 0.0, ACCEL * delta)
+	velocity.x = move_toward(velocity.x, 0.0, (SLIDE_FRICTION if sliding else ACCEL) * delta)
 	return true
 
 
 # Something tries to hit this dino. Returns "parry", "block", "armor", "hit" or "miss".
 func receive_hit(direction: int, projectile := false) -> String:
-	if invulnerable > 0.0:
+	if invulnerable > 0.0 or (dodge >= DODGE_SAFE[0] and dodge <= DODGE_SAFE[1]):
 		return "miss"
 	# Invincible while curling up. Projectiles only bounce back on the first frames.
 	if guard > 0 and guard <= (REFLECT_FRAMES if projectile else GUARD_ON_FRAMES):
@@ -173,6 +213,8 @@ func _control(delta: float) -> void:
 	if crouch > 0:
 		direction = 0.0
 	var accel := ACCEL if is_on_floor() else AIR_ACCEL
+	if sliding and direction == 0.0:
+		accel = SLIDE_FRICTION  # a waveland keeps sliding
 	velocity.x = move_toward(velocity.x, direction * SPEED, accel * delta)
 	if direction != 0.0 and attack_time < 0.0:
 		facing = 1 if direction > 0.0 else -1
@@ -215,6 +257,54 @@ func _jump(strength := 1.0) -> void:
 	velocity.y = -JUMP_SPEED * strength
 	buffer = 0.0
 	coyote = 0.0
+
+
+func _start_air_dodge() -> void:
+	# Jump doubles as "up". Left or right alone is a 0 degree dodge.
+	var aim := Vector2(
+		Input.get_axis(prefix + "_left", prefix + "_right"),
+		Input.get_axis(prefix + "_jump", prefix + "_crouch"))
+	dodge_velocity = aim.sign().normalized() * DODGE_SPEED
+	dodge = 1
+	dodge_buffer = 0.0
+	buffer = 0.0
+	dj = 0
+	attack_time = -1.0
+	_air_dodge()
+
+
+func _air_dodge() -> void:
+	velocity = dodge_velocity
+	dodge_velocity *= DODGE_DECAY
+	# A flat dodge level with a platform lands on it.
+	if velocity.y == 0.0 and _snap_to_platform():
+		_land_from_dodge()
+		return
+	dodge += 1
+	if dodge > DODGE_FRAMES:
+		dodge = 0
+		helpless = true
+
+
+func _snap_to_platform() -> bool:
+	var feet := position.y + FEET
+	var world = get_parent()
+	for index in world.one_ways:
+		var rect: Rect2 = world.platforms[index]
+		if position.x > rect.position.x and position.x < rect.end.x \
+				and feet > rect.position.y - SNAP_ABOVE and feet < rect.position.y + SNAP_BELOW:
+			position.y = rect.position.y - FEET
+			velocity.y = 1.0  # settle onto it this frame
+			return true
+	return false
+
+
+func _land_from_dodge() -> void:
+	dodge = 0
+	helpless = false
+	land_lag = DODGE_LAND_LAG
+	sliding = true
+	jumps_left = 1
 
 
 func _double_jump() -> void:
@@ -290,6 +380,11 @@ func take_hit(direction: int) -> String:
 	velocity = Vector2(direction * 0.85, -0.55) * force
 	hitstun = stun
 	dj = 0
+	dodge = 0
+	dodge_buffer = 0.0
+	helpless = false
+	land_lag = 0
+	sliding = false
 	attack_time = -1.0
 	guard = 0
 	drop = 0
@@ -302,6 +397,8 @@ func _draw() -> void:
 	var tint := Color.WHITE if hitstun > 0.0 else color
 	if invulnerable > 0.0 and int(invulnerable * 12.0) % 2 == 0:
 		tint.a = 0.35
+	if dodge >= DODGE_SAFE[0] and dodge <= DODGE_SAFE[1]:
+		tint.a = 0.45
 	if dj > 0:  # white rim while armored
 		for oval in OVALS:
 			draw_colored_polygon(_oval_points([oval[0], oval[1] + Vector2(3, 3), oval[2]]), Color.WHITE)

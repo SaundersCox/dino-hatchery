@@ -36,6 +36,15 @@ This simplifies Melee, where Yoshi's powershield and shield bubbles can also be 
 
 Jumps from the ground have a 5-frame jumpsquat, which ducks the hurtbox low. Let go of Jump during it for a short hop. 
 
+## Air dodge, waveland and wavedash
+
+Press Shield in the air to dodge toward the direction held (Jump counts as up). You can't be hit on frames 4-29, and you're helpless afterwards until you land.
+
+- **0 degree waveland:** hold only Left or Right and dodge as your feet reach a raised platform. You land and slide.
+- **Wavedash:** Jump, then hold Down and a direction with Shield as you leave the ground.
+
+Landing from a dodge costs 10 frames, and then you can act while still sliding.
+
 ## Double jump
 
 Press Jump again in the air. Like Yoshi's, it follows a set path for 70 frames: a brief dip, a floating rise until frame 54, then a fall.
