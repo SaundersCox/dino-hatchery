@@ -6,7 +6,7 @@ const MODE_NAMES := ["SOLO", "CO-OP", "1V1"]
 
 var main
 var mode_buttons: Array[Button] = []
-var color_label: Label
+var preview: DinoPreview
 var info: Label
 var start_button: Button
 var help: Panel
@@ -25,7 +25,10 @@ func _ready() -> void:
 	info = _text("", Vector2(0, 250), 30)
 	_button("<", Vector2(380, 390), Vector2(80, 70)).pressed.connect(change_color.bind(-1))
 	_button(">", Vector2(820, 390), Vector2(80, 70)).pressed.connect(change_color.bind(1))
-	color_label = _text("", Vector2(0, 403), 32)
+	preview = DinoPreview.new()
+	preview.position = Vector2(645, 420)
+	preview.scale = Vector2(1.6, 1.6)
+	add_child(preview)
 	start_button = _button("START", Vector2(490, 520), Vector2(300, 100))
 	start_button.pressed.connect(start)
 	var github := _button("GitHub", Vector2(1090, 640), Vector2(160, 56))
@@ -190,8 +193,7 @@ func _refresh() -> void:
 		"Invite a friend to the level.\nComing soon: online play isn't built yet.",
 		"1v1 stages: Low Nest, High Nest, Seesaw.\nComing soon: online play isn't built yet.",
 	][main.mode]
-	color_label.text = main.COLOR_NAMES[main.picks[0]]
-	color_label.modulate = main.COLORS[main.picks[0]]
+	preview.color = main.COLORS[main.picks[0]]
 	start_button.disabled = not main.can_start()
 
 
