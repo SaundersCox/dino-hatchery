@@ -7,9 +7,11 @@ extends Node2D
 const AREA := 1280.0
 const POINTS := 100
 const LASER_SPEED := 900.0
-# A double laser: a shot from a short hop, then a standing shot. The gap is the
-# 39 frames a grounded Falco blaster takes in Melee.
-const SHOT_GAP := 39
+# The first area only has short hop lasers, high enough to duck under. After it,
+# doubles join in: a hop shot, then a standing shot. The gap starts long and
+# tightens to about the loop of a grounded Falco blaster in Melee.
+const FIRST_GAP := 39
+const LATER_GAP := 24
 const SQUAT_FRAMES := 5
 const AIR_FRAMES := 25
 const HOP_SHOT := 7
@@ -23,6 +25,8 @@ var score := 0
 var area := 0
 var cleared := false
 var enemies: Array[Dictionary] = []
+var waiting: Array[Dictionary] = []  # seen on the next screen, not yet awake
+var go_tween: Tween
 var lasers: Array[Dictionary] = []
 var camera: Camera2D
 var hud: Label
@@ -32,7 +36,7 @@ func _ready() -> void:
 	main._add_platform(Rect2(-200, main.FLOOR_Y, AREA + 200, 200), false)
 	_build_area(0)
 	main._add_fighter("p1", main.COLORS[main.picks[0]], Vector2(200, 450), 1)
-	_spawn_enemies()
+	enemies = _make_enemies(0)
 	camera = Camera2D.new()
 	camera.position = Vector2(AREA / 2.0, 360)
 	add_child(camera)
@@ -56,13 +60,12 @@ func _build_area(index: int) -> void:
 	main._add_platform(Rect2(left + 780, main.FLOOR_Y - layout.side, 200, 16), true, layout.swing, -1.0)
 
 
-# One enemy on the floor and one on the right-hand platform.
-func _spawn_enemies() -> void:
-	var left := area * AREA
+# One enemy on the floor and one on the right-hand platform. Call right after
+# that area is built.
+func _make_enemies(index: int) -> Array[Dictionary]:
+	var left := index * AREA
 	var right_platform: int = main.platforms.size() - 1
-	# On the newest area the right-hand platform is the last one added.
-	enemies.append(_enemy(left + 1150, -1, 90))
-	enemies.append(_enemy(left + 900, right_platform, 150))
+	return [_enemy(left + 1150, -1, 90), _enemy(left + 900, right_platform, 150)]
 
 
 func _enemy(x: float, platform: int, wait: int) -> Dictionary:
@@ -91,6 +94,8 @@ func step(delta: float) -> void:
 	if enemies.is_empty() and not cleared:
 		cleared = true
 		_build_area(area + 1)
+		waiting = _make_enemies(area + 1)
+		_flash_go()
 	# The way right only opens once the area is clear.
 	var right := left + AREA * (2.0 if cleared else 1.0)
 	dino.position.x = clampf(dino.position.x, camera.position.x - AREA / 2.0 + 30.0, right - 30.0)
@@ -102,9 +107,9 @@ func step(delta: float) -> void:
 		area += 1
 		cleared = false
 		lasers.clear()
-		_spawn_enemies()
+		enemies = waiting.duplicate()
+		waiting.clear()
 
-	main.banner.text = "GO  >>>" if cleared else ""
 	if lives <= 0:
 		_game_over()
 	_update_hud()
@@ -122,7 +127,7 @@ func _move_enemies(dino: Fighter) -> void:
 				enemy.dir = 1 if dino.position.x > enemy.x else -1
 				enemy.wait -= 1
 				if enemy.wait <= 0:
-					enemy.state = "hop" if randf() < HOP_CHANCE else "aim"
+					enemy.state = "hop" if area == 0 or randf() < HOP_CHANCE else "aim"
 					enemy.frame = 0
 			"aim":
 				enemy.frame += 1
@@ -137,10 +142,22 @@ func _move_enemies(dino: Fighter) -> void:
 					enemy.height = maxf(4.0 * HOP_HEIGHT * t * (1.0 - t), 0.0)
 					if air == HOP_SHOT:
 						_fire(enemy)
-						enemy.again = SHOT_GAP
+						if area > 0:
+							enemy.again = FIRST_GAP if area == 1 else LATER_GAP
 					if air >= AIR_FRAMES:
 						enemy.height = 0.0
 						_rest(enemy)
+
+
+# The GO sign fades in and out twice.
+func _flash_go() -> void:
+	main.banner.text = "GO  >>>"
+	main.banner.modulate.a = 0.0
+	go_tween = create_tween().set_loops(2)
+	go_tween.tween_property(main.banner, "modulate:a", 1.0, 0.2)
+	go_tween.tween_interval(0.25)
+	go_tween.tween_property(main.banner, "modulate:a", 0.0, 0.35)
+	go_tween.finished.connect(func(): main.banner.text = "")
 
 
 func _rest(enemy: Dictionary) -> void:
@@ -185,6 +202,9 @@ func _move_lasers(delta: float, dino: Fighter) -> void:
 
 func _game_over() -> void:
 	main.game_over = true
+	if go_tween:
+		go_tween.kill()
+	main.banner.modulate.a = 1.0
 	main.banner.text = "GAME OVER\nScore: %d\n%s" % [score,
 			"Tap AGAIN or MENU" if main.touch else "R: play again      Esc: menu"]
 	for dino in main.fighters:
@@ -198,7 +218,7 @@ func _update_hud() -> void:
 func _draw() -> void:
 	for rect in main.platforms:
 		draw_rect(rect, Color("8d99ae"))
-	for enemy in enemies:
+	for enemy in enemies + waiting:
 		_draw_enemy(enemy)
 	for laser in lasers:
 		draw_rect(_laser_box(laser), Color.CYAN if laser.friendly else Color("ff3b30"))

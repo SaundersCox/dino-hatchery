@@ -26,7 +26,7 @@ func _ready() -> void:
 	_button("<", Vector2(380, 390), Vector2(80, 70)).pressed.connect(change_color.bind(-1))
 	_button(">", Vector2(820, 390), Vector2(80, 70)).pressed.connect(change_color.bind(1))
 	preview = DinoPreview.new()
-	preview.position = Vector2(645, 420)
+	preview.position = Vector2(626, 420)
 	preview.scale = Vector2(1.6, 1.6)
 	add_child(preview)
 	start_button = _button("START", Vector2(490, 520), Vector2(300, 100))

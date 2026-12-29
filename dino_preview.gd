@@ -9,6 +9,9 @@ var color := Color.WHITE:
 
 
 func _draw() -> void:
+	var chest: Vector2 = Fighter.OVALS[Fighter.FIRST_HEAD_OVAL - 2][0]
+	var head: Vector2 = Fighter.OVALS[Fighter.FIRST_HEAD_OVAL][0]
+	draw_line(chest + Vector2(0, -6), head + Vector2(0, 6), color, 11.0)
 	for i in Fighter.OVALS.size():
 		var oval: Array = Fighter.OVALS[i]
 		var points := PackedVector2Array()
@@ -16,4 +19,4 @@ func _draw() -> void:
 			var angle := TAU * step / 32.0
 			points.append(oval[0] + (Vector2(cos(angle), sin(angle)) * oval[1]).rotated(oval[2]))
 		draw_colored_polygon(points, color.darkened(0.25) if i == 0 else color)  # back leg
-	draw_circle(Vector2(15, -32), 3.5, Color.BLACK)
+	draw_circle(Vector2(23, -34), 3.5, Color.BLACK)

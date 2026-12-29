@@ -12,7 +12,7 @@ Open Godot, import `project.godot` and press F5.
 - **Co-op:** online play with an invite link, coming soon.
 - **1v1:** coming later.
 
-**Reflecting is your only weapon in solo.** The enemies fire lasers: a standing shot, or a double: one from a short hop, then a standing one 39 frames later. Shield so the laser arrives on frame 1 or 2 and it flies back and defeats whoever fired it.
+**Reflecting is your only weapon in solo.** The enemies fire lasers: only short hop shots in the first area, high enough to crouch under. After that they also fire standing shots, and their hop shot is followed by a standing one: 39 frames later in the second area, 24 after that. Shield so the laser arrives on frame 1 or 2 and it flies back and defeats whoever fired it.
 
 A **parry** is different: a shot touches only your head, which the shield doesn't cover yet, while you're still curling up and invincible, and you jump out by frame 6. From frame 3 a shot that hits your body is only blocked, and you can't jump.
 
@@ -45,7 +45,7 @@ Timing follows Yoshi in Melee, in frames at 60 per second.
 - **Parry button:** one press shields and jumps out after frame 6. You only time the press.
 - **Frame 7 on:** you're in the egg. Getting out takes 16 frames.
 
-The shield's size is this game's own estimate.
+The dino's standing and crouching hurtboxes and the shield's size are measured from the guide's pictures of Yoshi.
 
 ## Jumping
 

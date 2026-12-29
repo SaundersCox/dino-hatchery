@@ -46,22 +46,36 @@ const FEET := 37.0        # from the dino's center down
 const WAVELAND_WINDOW := 2  # frames after your feet rise past a platform
 const PARRY_ATTACK_FRAMES := 60  # how long after a parry you may attack
 const FAST_FALL := 1350.0
-# From frame 3 the shield covers the body but not the whole head.
-const BUBBLE_AT := Vector2(0, 8)
-const BUBBLE_RADIUS := 24.0
+# From frame 3 the shield covers the body but not the head. Its size is measured
+# from the guide's picture of Yoshi's shield.
+const BUBBLE_AT := Vector2(-8, 2)  # behind the middle; x mirrors with facing
+const BUBBLE_RADIUS := 28.5
 const BODY_SIZE := Vector2(34, 70)  # for standing on platforms, not for hits
 
 # The dino, facing right: [center, radii, rotation]. These ovals are both the
 # drawing and the hurtbox.
-const FIRST_HEAD_OVAL := 5  # the head ovals come last
+# Hurtbox shapes, standing and crouched, measured from The Yoshi Guide's pictures
+# of Yoshi's hurtboxes. Same order in both: the head ovals come last.
+const FIRST_HEAD_OVAL := 6
 const OVALS := [
-	[Vector2(-3, 23), Vector2(7, 15), -0.6],   # back leg
-	[Vector2(-34, 7), Vector2(11, 6), 0.45],   # tail tip
-	[Vector2(-22, 12), Vector2(15, 9), 0.3],   # tail base
-	[Vector2(0, 3), Vector2(19, 24), 0.15],    # torso
-	[Vector2(11, 23), Vector2(7, 15), -0.6],   # front leg
-	[Vector2(12, -28), Vector2(11, 16), 0.0],  # head: eyes (vertical)
-	[Vector2(22, -21), Vector2(17, 10), 0.0],  # head: snout (horizontal)
+	[Vector2(-6, 22), Vector2(10, 13), 0.0],   # back leg
+	[Vector2(-24, -4), Vector2(7, 7), 0.0],    # tail tip
+	[Vector2(-14, 2), Vector2(11, 9), 0.35],   # tail base
+	[Vector2(-4, 6), Vector2(19, 15), 0.0],    # torso
+	[Vector2(10, -1), Vector2(10, 14), 0.2],   # chest and neck
+	[Vector2(4, 23), Vector2(11, 14), 0.0],    # front leg
+	[Vector2(20, -30), Vector2(14, 15), 0.0],  # head: eyes (vertical)
+	[Vector2(34, -20), Vector2(15, 12), 0.0],  # head: snout (horizontal)
+]
+const CROUCH_OVALS := [
+	[Vector2(-9, 27), Vector2(11, 9), 0.0],
+	[Vector2(-31, 5), Vector2(7, 7), 0.0],
+	[Vector2(-21, 12), Vector2(12, 9), 0.35],
+	[Vector2(-9, 17), Vector2(22, 15), 0.0],
+	[Vector2(6, 16), Vector2(11, 13), 0.2],
+	[Vector2(1, 28), Vector2(13, 9), 0.0],
+	[Vector2(16, 8), Vector2(14, 15), 0.0],
+	[Vector2(31, 18), Vector2(14, 12), 0.0],
 ]
 
 var prefix := "p1"
@@ -269,8 +283,9 @@ func _hits_only_head(box: Rect2) -> bool:
 	if _hits_bubble(box):
 		return false
 	var head := false
-	for i in OVALS.size():
-		if _box_touches(box, OVALS[i]):
+	var ovals := _ovals()
+	for i in ovals.size():
+		if _box_touches(box, ovals[i]):
 			if i < FIRST_HEAD_OVAL:
 				return false
 			head = true
@@ -278,7 +293,7 @@ func _hits_only_head(box: Rect2) -> bool:
 
 
 func _hits_bubble(box: Rect2) -> bool:
-	var center := position + BUBBLE_AT
+	var center := position + Vector2(facing * BUBBLE_AT.x, BUBBLE_AT.y)
 	return box.has_area() and center.distance_to(center.clamp(box.position, box.end)) < BUBBLE_RADIUS
 
 
@@ -491,26 +506,32 @@ func _release_egg() -> void:
 
 
 # Crouching and jumpsquat squash the dino, hurtbox included.
-func _height() -> float:
-	if squat > 0:
-		return 0.6  # jumpsquat ducks low too
-	return 1.0 - 0.45 * crouch
+func _duck() -> float:
+	return 0.9 if squat > 0 else crouch  # jumpsquat ducks low too
 
 
-# One oval as a polygon, mirrored to match the way the dino is facing.
+# The body shape right now, part way between standing and crouched.
+func _ovals() -> Array:
+	var duck := _duck()
+	var ovals := []
+	for i in OVALS.size():
+		ovals.append([OVALS[i][0].lerp(CROUCH_OVALS[i][0], duck),
+				OVALS[i][1].lerp(CROUCH_OVALS[i][1], duck), OVALS[i][2]])
+	return ovals
+
+
 func _oval_points(oval: Array) -> PackedVector2Array:
 	var points := PackedVector2Array()
 	for i in 24:
 		var angle := TAU * i / 24.0
 		var point: Vector2 = oval[0] + (Vector2(cos(angle), sin(angle)) * oval[1]).rotated(oval[2])
-		point.y = 36.0 + (point.y - 36.0) * _height()
 		point.x *= facing
 		points.append(point)
 	return points
 
 
 func is_hit_by(box: Rect2) -> bool:
-	for oval in OVALS:
+	for oval in _ovals():
 		if _box_touches(box, oval):
 			return true
 	return false
@@ -560,12 +581,18 @@ func _draw() -> void:
 		tint.a = 0.45
 	_draw_glow()
 	if dj > 0:  # white rim while armored
-		for oval in OVALS:
+		for oval in _ovals():
 			draw_colored_polygon(_oval_points([oval[0], oval[1] + Vector2(3, 3), oval[2]]), Color.WHITE)
-	for i in OVALS.size():
+	var ovals := _ovals()
+	# A neck so the head sits on the body. Only the ovals can be hit.
+	var chest: Vector2 = ovals[FIRST_HEAD_OVAL - 2][0]
+	var head: Vector2 = ovals[FIRST_HEAD_OVAL][0]
+	draw_line(Vector2(facing * chest.x, chest.y - 6.0), Vector2(facing * head.x, head.y + 6.0), tint, 11.0)
+	for i in ovals.size():
 		var shade := tint.darkened(0.25) if i == 0 else tint  # back leg
-		draw_colored_polygon(_oval_points(OVALS[i]), shade)
-	draw_circle(Vector2(facing * 15.0, 36.0 - 68.0 * _height()), 3.5, Color(0, 0, 0, tint.a))
+		draw_colored_polygon(_oval_points(ovals[i]), shade)
+	var eye: Vector2 = ovals[FIRST_HEAD_OVAL][0] + Vector2(3, -4)
+	draw_circle(Vector2(facing * eye.x, eye.y), 3.5, Color(0, 0, 0, tint.a))
 	if guard > 0 or drop > 0:
 		_draw_egg()
 	_draw_parry_text()
@@ -585,7 +612,7 @@ func _draw_egg() -> void:
 	var egg := PackedVector2Array()
 	for i in 32:
 		var angle := TAU * i / 32.0
-		egg.append(Vector2(cos(angle) * 40.0, sin(angle) * 46.0) * size + Vector2(0, -2))
+		egg.append(Vector2(cos(angle) * 46.0, sin(angle) * 49.0) * size + Vector2(facing * 5.0, -2))
 	if size < 0.05:
 		return
 	draw_colored_polygon(egg, Color(1.0, 0.98, 0.9, 1.0 if closed >= 1.0 else 0.6))
@@ -604,7 +631,7 @@ func _draw_glow() -> void:
 	else:
 		return
 	for layer in [[14.0, 0.12], [9.0, 0.22], [5.0, 0.55]]:
-		for oval in OVALS:
+		for oval in _ovals():
 			var grown: Vector2 = oval[1] + Vector2.ONE * layer[0]
 			draw_colored_polygon(_oval_points([oval[0], grown, oval[2]]), Color(glow, layer[1]))
 
