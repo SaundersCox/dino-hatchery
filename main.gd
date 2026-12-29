@@ -6,7 +6,7 @@ const BLAST_ZONE := Rect2(-150, -250, 1580, 1100)
 enum Mode { SOLO, COOP, VERSUS }
 
 const COLOR_NAMES := ["Light Green", "Light Red", "Light Blue", "Yellow", "Pink"]
-const COLORS := [Color("90ee90"), Color("ff7b7b"), Color("add8e6"), Color("ffe45c"), Color("ffb6d9")]
+const COLORS := [Color("90ee90"), Color("ff7b7b"), Color("62c4ff"), Color("ffe45c"), Color("ffb6d9")]
 const FLOOR_Y := 540.0
 # 1v1 stages. Heights are measured up from the main platform. "swing" is how far
 # the left and right platforms travel up and down.
