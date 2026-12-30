@@ -102,6 +102,7 @@ var grounded := false  # standing on something after the last move; ours, so it 
 var toss_at := Vector2.INF  # a spot clicked or tapped this frame, to toss an egg at
 var online := false  # reads "buttons" instead of the keyboard
 var buttons := 0
+var tag := ""  # the player's name, shown overhead in co-op and 1 v 1
 var last_buttons := 0
 var prefix := "p1"
 var color := Color.WHITE
@@ -800,6 +801,7 @@ func _draw() -> void:
 	if attack_time >= 0.0 and attack_time < THROW_TIME:  # the egg in hand
 		var held := 1.0 + charge / MAX_CHARGE
 		draw_circle(Vector2(facing * 24.0, -24.0), 7.0 * held, Color(1.0, 0.98, 0.9))
+	_draw_tag()  # last, as it undoes the sway
 
 
 # A sweatdrop sliding off the back of the head and puffs of breath from the
@@ -818,6 +820,16 @@ func _draw_strain(ovals: Array) -> void:
 	var air := Color(1, 1, 1, 0.75 * (1.0 - puff))
 	for bit in [[Vector2(0, 0), 4.0], [Vector2(6, -4), 3.0], [Vector2(8, 3), 2.5]]:
 		draw_circle(mouth + Vector2(facing * bit[0].x, bit[0].y) * (0.6 + puff), bit[1] * (0.7 + puff), air)
+
+
+func _draw_tag() -> void:
+	if tag.is_empty():
+		return
+	draw_set_transform(Vector2.ZERO)
+	var font := ThemeDB.fallback_font
+	var at := Vector2(-200, -74)
+	draw_string_outline(font, at, tag, HORIZONTAL_ALIGNMENT_CENTER, 400, 18, 6, Color(0, 0, 0, 0.8))
+	draw_string(font, at, tag, HORIZONTAL_ALIGNMENT_CENTER, 400, 18, Color.WHITE)
 
 
 func _draw_egg() -> void:
@@ -851,5 +863,6 @@ func _draw_glow() -> void:
 
 func _draw_parry_text() -> void:
 	if parry_flash > 0:
-		draw_string(ThemeDB.fallback_font, Vector2(-34, -62), "PARRY!",
+		# Above the name, if there is one.
+		draw_string(ThemeDB.fallback_font, Vector2(-34, -62 if tag.is_empty() else -96), "PARRY!",
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.GOLD)
