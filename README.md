@@ -31,7 +31,7 @@ The two browsers connect directly to each other (WebRTC). A small server (the Pl
 - **Co-op:** the best score of each pair. You and one friend have one record; you and another friend have a different one. Both players need to be signed in.
 - **1 v 1:** wins and losses. Both players need to be signed in; games against the computer don't count.
 
-Sign in before opening an invite link, since signing in leaves the page. Scores are sent by the game itself, so treat the boards as friendly ones.
+Signed-in players also have their username over their dino in co-op and 1 v 1, and online partners see it. Sign in before opening an invite link, since signing in leaves the page. Scores are sent by the game itself, so treat the boards as friendly ones.
 
 ## Controls
 

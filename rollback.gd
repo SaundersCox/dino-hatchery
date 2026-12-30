@@ -146,6 +146,8 @@ func _receive() -> int:
 				theirs[at] = packet.inputs[i]
 				if at < frame and used.get(at, 0) != theirs[at]:
 					rewind_to = mini(rewind_to, at)
+		if packet.has("name"):
+			main.fighters[1 - player].tag = str(packet.name).left(40)
 		if packet.has("check"):
 			their_checks[packet.check[0]] = packet.check[1]
 		# The host is the judge: if the games ever differ, the guest takes its copy.
@@ -179,7 +181,8 @@ func _compare() -> void:
 		return
 	if not checks.has(at):
 		checks[at] = hash(var_to_bytes(states[at]))
-		net.send({"frame": frame, "check": [at, checks[at]]})
+		# The name rides along every time, as packets can be lost.
+		net.send({"frame": frame, "check": [at, checks[at]], "name": main.fighters[player].tag})
 	if their_checks.has(at) and their_checks[at] != checks[at]:
 		their_checks.erase(at)
 		mismatches += 1

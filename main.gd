@@ -314,6 +314,8 @@ func _physics_process(delta: float) -> void:
 		fighting = false
 		get_tree().reload_current_scene()
 		return
+	if mode != Mode.SOLO:  # each side puts its own name on its own dino
+		fighters[session.player if session else 0].tag = Account.of(get_tree()).username
 	if session:
 		session.step()  # "restart" travels with the other inputs
 		if was_over and not game_over:
