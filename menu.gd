@@ -231,15 +231,11 @@ func _build_how_to() -> Control:
 	var teal := Color("0097a7")
 	var gold := Color("b58900")
 	var red := Color("8a4444")
-	var grey := Color("555a66")
-	_line(page, 244, "SHIELD: pressing it is frame 1 (60 frames = 1 second). What a laser does on each frame:", 20)
-	_row(page, 276, "Body", [["1-2  REFLECT", 260, teal], ["3-6  blocked (5-6 wear the shield down)", 560, red], ["7+  in the egg", 180, red]])
-	_row(page, 324, "Head", [["1-2  REFLECT", 260, teal], ["3-6  PARRY if you jump out", 560, gold], ["7+  in the egg", 180, red]])
-	_row(page, 372, "Jump", [["1  press Shield", 130, grey], ["2-6  jump out", 690, grey], ["7+  stuck", 180, grey]])
-	_line(page, 428, "EGG TOSS, 54 frames", 20)
-	_row(page, 460, "Egg", [["1-17  wind up", 320, grey], ["18  egg leaves", 220, gold], ["19-54  finishing: stuck if on the ground", 460, grey]])
-	_line(page, 516, "Tip: crouch, shield, then jump fast. Your head rises into high shots, which makes a parry easier.")
-	_line(page, 546, "To reach an enemy on a platform, reflect from the same platform, or toss an egg.")
+	_line(page, 260, "FRAME DATA", 22)
+	_row(page, 300, "Shield", [["1-2  reflect", 260, teal], ["3-6  head hits only: parry if you jump out", 560, gold], ["7+  stuck", 180, red]])
+	_row(page, 356, "Egg", [["1-17  wind up", 320, Color("555a66")], ["18  egg leaves", 220, gold], ["19-54  finishing: stuck if on the ground", 460, Color("555a66")]])
+	_line(page, 446, "Tip: a parry is easier if you crouch first, then shield, then jump fast.")
+	_line(page, 480, "To reach an enemy on a platform, reflect from the same platform, or toss an egg.")
 	return page
 
 
