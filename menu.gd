@@ -218,8 +218,8 @@ func _build_how_to() -> Control:
 	if main.touch:
 		controls = [
 			["Run", "Left pad"], ["Shield", "SHIELD"],
-			["Jump", "Oval, or slide from Shield"], ["Parry button", "PARRY (jumps out for you)"],
-			["Crouch, fast fall", "Bottom of the pad"], ["Toss an egg", "Tap the level"],
+			["Jump", "Oval, or slide from Shield"], ["Parry", "Shield, then jump"],
+			["Crouch, fast fall", "Bottom of the pad"], ["Toss an egg", "Drag from EGG, or tap level"],
 			["Drop through", "Shield, then slide down"], ["Restart / menu", "AGAIN / MENU"],
 		]
 	for i in controls.size():
