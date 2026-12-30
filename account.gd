@@ -51,6 +51,23 @@ func sign_in() -> void:
 		JavaScriptBridge.eval("location.href = %s" % JSON.stringify(Net.SERVER + "/game/connect"), true)
 
 
+# The browser's own text box works with a phone's keyboard. The name is the
+# Planatee username, so it changes there too.
+func rename() -> void:
+	var typed = JavaScriptBridge.eval("prompt('Your name on the scoreboards (up to 40 characters)', %s)"
+			% JSON.stringify(username), true)
+	if typed == null or str(typed).strip_edges().is_empty() or str(typed) == username:
+		return
+	var reply := await call_server(HTTPClient.METHOD_PUT, "/api/game/me", {"username": str(typed)})
+	if reply.code == 200:
+		username = str(reply.body.get("username", ""))
+		changed.emit()
+	elif reply.code == 401:
+		_forget()
+	else:
+		JavaScriptBridge.eval("alert('Could not change your name. Keep it to 40 characters.')", true)
+
+
 func sign_out() -> void:
 	call_server(HTTPClient.METHOD_DELETE, "/api/game/me")
 	_forget()

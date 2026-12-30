@@ -18,6 +18,7 @@ var scores: Scores
 var account: Account
 var account_button: Button
 var account_label: Label
+var rename_button: Button
 var lobby: Panel
 var lobby_text: Label
 var copy_button: Button
@@ -75,6 +76,11 @@ func _build_account() -> void:
 		else:
 			account.sign_out())
 	account_button.visible = OS.has_feature("web")
+	rename_button = _button("RENAME", Vector2(420, 640), Vector2(180, 56))
+	rename_button.add_theme_font_size_override("font_size", 24)
+	rename_button.pressed.connect(func():
+		if not help.visible and not lobby.visible and not scores.visible:
+			account.rename())
 	account_label = _text("", Vector2(30, 608), 18)
 	account_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	account.changed.connect(_show_account)
@@ -83,6 +89,7 @@ func _build_account() -> void:
 
 func _show_account() -> void:
 	account_button.text = "SIGN IN" if account.token.is_empty() else "SIGN OUT"
+	rename_button.visible = not account.username.is_empty()
 	account_label.text = "" if account.username.is_empty() else "Signed in as " + account.username
 
 

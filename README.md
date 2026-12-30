@@ -25,7 +25,7 @@ The two browsers connect directly to each other (WebRTC). A small server (the Pl
 
 ## Scoreboards
 
-**SIGN IN** on the menu uses a Google account through [Planatee](https://planatee.onrender.com). **SCORES** shows the top ten for each mode, by Planatee username:
+**SIGN IN** on the menu uses a Google account through [Planatee](https://planatee.onrender.com). **SCORES** shows the top ten for each mode, by Planatee username. **RENAME** changes it, here and in Planatee:
 
 - **Solo:** your best score.
 - **Co-op:** the best score of each pair. You and one friend have one record; you and another friend have a different one. Both players need to be signed in.
