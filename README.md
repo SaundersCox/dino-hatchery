@@ -92,7 +92,7 @@ Press Jump again in the air. Like Yoshi's, it follows a set path for 70 frames: 
 
 ## Phones
 
-The left pad's halves run, and its rounded bottom crouches or fast falls. Jump is the oval behind Shield: tap it, or slide from Shield into it.
+The left pad's halves run, and its rounded bottom crouches or fast falls. Jump is the oval behind Shield: tap it, or slide from Shield into it. To toss an egg, drag from EGG to aim and let go, tap EGG to lob one ahead, or tap the level.
 
 ## Play in a browser
 
